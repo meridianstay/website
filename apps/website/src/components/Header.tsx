@@ -37,20 +37,27 @@ export function Header() {
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200">
       <div className="max-w-[1180px] mx-auto px-4 sm:px-5 h-20 flex items-center justify-between gap-2 sm:gap-3 min-w-0">
-        <Link to="/" className="shrink-0 min-w-0" aria-label="BookYourGetaway home">
+        <Link to="/" className="min-w-0" aria-label="BookYourGetaway home">
           <Logo href={null} />
         </Link>
 
         {header.showSearch && <button
           type="button"
           onClick={() => setSearchOpen(true)}
-          className="hidden lg:flex items-center bg-white border border-slate-200 rounded-full py-1.5 pl-5 pr-1.5 shadow-sm hover:shadow-md transition divide-x divide-slate-200"
+          /*
+           * This pill is what gives way when the row is tight. It has to: `lg:` turns the desktop
+           * header on at a viewport of 1024px, but a vertical scrollbar takes its width out of the
+           * room the row actually has — so the wide layout can arrive with 8 to 17 fewer pixels
+           * than the breakpoint promised. With the logo and the buttons both unshrinkable, those
+           * few pixels used to push the whole header off the side of the page.
+           */
+          className="hidden lg:flex min-w-0 items-center bg-white border border-slate-200 rounded-full py-1.5 pl-5 pr-1.5 shadow-sm hover:shadow-md transition divide-x divide-slate-200"
         >
           <span className="pr-4 text-[13px] font-semibold text-slate-800 max-w-[160px] truncate">{whereText}</span>
-          <span className="px-4 text-[13px] font-semibold text-slate-800">{weekText}</span>
-          <span className="pl-4 flex items-center space-x-3">
-            <span className={`text-[13px] ${current?.guests ? 'font-semibold text-slate-800' : 'text-slate-400'}`}>{guestText}</span>
-            <span className="w-8 h-8 rounded-full bg-brand-500 text-white flex items-center justify-center">
+          <span className="px-4 text-[13px] font-semibold text-slate-800 truncate">{weekText}</span>
+          <span className="pl-4 flex items-center space-x-3 min-w-0">
+            <span className={`text-[13px] truncate ${current?.guests ? 'font-semibold text-slate-800' : 'text-slate-400'}`}>{guestText}</span>
+            <span className="w-8 h-8 shrink-0 rounded-full bg-brand-500 text-white flex items-center justify-center">
               <i className="fa-solid fa-magnifying-glass text-xs" aria-hidden="true"></i>
             </span>
           </span>
@@ -73,7 +80,7 @@ export function Header() {
           ))}
           {header.hostLinkLabel && <a href={appLink('host', '/new')} className="hidden sm:flex items-center space-x-2 whitespace-nowrap text-[13px] font-semibold text-slate-800 hover:bg-slate-100 py-2.5 px-4 rounded-full transition">
             <i className="fa-solid fa-house-chimney text-brand-500" aria-hidden="true"></i>
-            <span className="hidden lg:inline">{header.hostLinkLabel === 'List your property' ? t('nav.listProperty') : header.hostLinkLabel}</span>
+            <span className="hidden xl:inline">{header.hostLinkLabel === 'List your property' ? t('nav.listProperty') : header.hostLinkLabel}</span>
           </a>}
           {header.showCurrency && <button type="button" onClick={() => setRegionOpen(true)} aria-label={t('nav.languageAndCurrency')} className="hidden sm:flex w-10 h-10 rounded-full hover:bg-slate-100 items-center justify-center text-slate-700 transition">
             <i className="fa-solid fa-globe text-sm" aria-hidden="true"></i>

@@ -20,9 +20,9 @@ export function InstallAppButton() {
   return (
     <>
       <button type="button" onClick={onClick} aria-label="Download the BookYourGetaway app"
-        className="flex items-center gap-2 whitespace-nowrap text-[13px] font-semibold text-slate-800 hover:bg-slate-100 h-10 px-2.5 lg:px-4 rounded-full transition">
+        className="flex items-center gap-2 whitespace-nowrap text-[13px] font-semibold text-slate-800 hover:bg-slate-100 h-10 px-2.5 xl:px-4 rounded-full transition">
         <i className={`fa-solid ${done ? 'fa-circle-check text-brand-600' : 'fa-mobile-screen-button text-brand-500'}`} aria-hidden="true"></i>
-        <span className="hidden lg:inline">{done ? 'App installed' : t('nav.downloadApp')}</span>
+        <span className="hidden xl:inline">{done ? 'App installed' : t('nav.downloadApp')}</span>
       </button>
       <Modal open={help} onClose={() => setHelp(false)} title="Get the BookYourGetaway app">
         <InstallHelp />

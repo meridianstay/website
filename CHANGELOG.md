@@ -2,6 +2,14 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.51.1 — 2026-12-01
+
+### Fixes
+- **The header pushed every page sideways at two common widths.** Nothing in the top bar was allowed to give way, so when it did not fit, the page grew instead — and a horizontal scrollbar appeared on every page of the site.
+  - **Around 1024px**: the wide header switches on at a viewport of 1024px, but a vertical scrollbar takes its own width out of the room the row actually has. The wide layout arrived with 8 to 17 fewer pixels than the breakpoint promised, and overflowed by them. The search pill now gives way instead, and "Download app" and "List your property" show as icons until there is room for their words — so between 1024 and 1280 the pill keeps its own wording rather than squeezing all three of its labels down to two letters each.
+  - **On a phone**: the logo alone wanted 209 of the 343 pixels available and refused to shrink. It now shrinks and cuts off cleanly, which also protects a client's own site when their business name is a long one. The mark beside it never shrinks, so the logo stays recognisable.
+- Checked at 320 through 1440 across all four panels: the page no longer scrolls sideways at any of them.
+
 ## 0.51.0 — 2026-12-01
 
 ### A real Investors & partnerships page
