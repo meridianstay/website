@@ -53,7 +53,7 @@ const gu: ContentTranslations = {
   'About us': 'અમારા વિશે',
   'How it works': 'આ કેવી રીતે ચાલે છે',
   'Newsroom & Press': 'ન્યૂઝરૂમ અને પ્રેસ',
-  'Investors': 'રોકાણકારો',
+  'Investors & partnerships': 'રોકાણકારો અને ભાગીદારી',
   'Eco-Sustainability': 'પર્યાવરણ અને ટકાઉપણું',
   'Hosting': 'હોસ્ટિંગ',
   'Host protection cover': 'હોસ્ટ સુરક્ષા કવચ',

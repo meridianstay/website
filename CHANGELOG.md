@@ -2,6 +2,22 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.51.0 — 2026-12-01
+
+### A real Investors & partnerships page
+`/investors` was one sentence telling people to use the contact form. It is now a page that answers the questions an investor or a partner actually arrives with.
+
+- **Where we are today** reads the platform live: live stays, owners, destinations and states, counted the moment the page opens. They are the real figures, which at this stage are modest, and the page says so rather than dressing them up.
+- **The problem** and **the business**: the two revenue lines — annual subscriptions at the prices we actually charge, and commission on the free plan only — and why a paying owner keeps the whole value of every booking.
+- **The product** lists only what is built and demonstrable today: the marketplace, a website per owner, two-way calendar sync, GST invoicing under the owner's own registration, payments and payouts, and analytics for both sides. Nothing planned is listed as though it exists.
+- **Partnerships** sets out four tracks — property groups, travel agents, tourism boards, and technology and payments — each saying who it is for and what we would actually do together.
+- **Before you ask** states plainly that we are early, that the figures an investor really wants are not on a public page, and that nothing on the page is an offer of securities.
+- Contact links arrive with the right subject already chosen, so nobody has to find "Partnerships & investors" in a list. Any page the control centre still has written under `investors` is shown at the foot of the page, so editing it is not a dead end — except the old one-line stub, which the page's own contact band already replaces.
+
+### Technical
+- There is no funding history, revenue figure, growth rate or projection anywhere on the page. Every number is read from the platform as it stands or is a price we charge.
+- `/contact` accepts `?topic=`, so any page can send someone there with the subject filled in.
+
 ## 0.50.1 — 2026-12-01
 
 ### Fixes

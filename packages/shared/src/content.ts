@@ -140,11 +140,6 @@ const pages: Record<string, DefaultPage> = {
     intro: 'BookYourGetaway is an early-stage platform for nature-first stays.',
     sections: [{ heading: 'Press enquiries', body: ['For interviews, images or information about BookYourGetaway, send us a message using the contact form and choose the “Press” topic. We reply within two working days.'] }],
   },
-  investors: {
-    title: 'Investors',
-    intro: 'We’re building a trusted marketplace for local, nature-first stays.',
-    sections: [{ heading: 'Get in touch', body: ['If you’d like to learn more about BookYourGetaway, use the contact form and choose “Partnerships & investors”.'] }],
-  },
   sustainability: {
     title: 'Eco-Sustainability',
     intro: 'Many of our hosts farm, conserve water and run on renewable energy. We want travel to support that.',

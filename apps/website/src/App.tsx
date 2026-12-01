@@ -16,6 +16,7 @@ const BookingConfirmed = lazy(() => import('./pages/BookingConfirmed').then((m) 
 const InvoicePage = lazy(() => import('./pages/InvoicePage').then((m) => ({ default: m.InvoicePage })))
 const Auth = lazy(() => import('./pages/Auth').then((m) => ({ default: m.Auth })))
 const About = lazy(() => import('./pages/About').then((m) => ({ default: m.About })))
+const Investors = lazy(() => import('./pages/Investors').then((m) => ({ default: m.Investors })))
 const Destination = lazy(() => import('./pages/Destination').then((m) => ({ default: m.Destination })))
 const Contact = lazy(() => import('./pages/Contact').then((m) => ({ default: m.Contact })))
 const Sitemap = lazy(() => import('./pages/Sitemap').then((m) => ({ default: m.Sitemap })))
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="login" element={page(<Auth />)} />
         <Route path="signup" element={<SignupRedirect />} />
         <Route path="about" element={page(<About />)} />
+        <Route path="investors" element={page(<Investors />)} />
         <Route path="destinations/:slug" element={page(<Destination />)} />
         <Route path="destinations/:slug/:type" element={page(<Destination />)} />
         <Route path="contact" element={page(<Contact />)} />

@@ -53,7 +53,7 @@ const mr: ContentTranslations = {
   'About us': 'आमच्याविषयी',
   'How it works': 'हे कसं चालतं',
   'Newsroom & Press': 'न्यूजरूम आणि प्रेस',
-  'Investors': 'गुंतवणूकदार',
+  'Investors & partnerships': 'गुंतवणूकदार आणि भागीदारी',
   'Eco-Sustainability': 'पर्यावरण आणि शाश्वतता',
   'Hosting': 'होस्टिंग',
   'Host protection cover': 'होस्ट संरक्षण कवच',

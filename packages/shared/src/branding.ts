@@ -126,7 +126,7 @@ export const defaultFooter: FooterSettings = {
         { label: 'About us', url: '/about' },
         { label: 'How it works', url: '/how-it-works' },
         { label: 'Newsroom & Press', url: '/newsroom' },
-        { label: 'Investors', url: '/investors' },
+        { label: 'Investors & partnerships', url: '/investors' },
         { label: 'Eco-Sustainability', url: '/sustainability' },
       ],
     },
