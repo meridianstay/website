@@ -2,6 +2,17 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.50.0 — 2026-12-01
+
+### BookMyGetaway is now BookYourGetaway
+- The name is changed everywhere it appears: page titles and link previews, all four panels, every email and SMS, the installable-app name, the Hindi, Marathi and Gujarati dictionaries, and the wordmark, which now reads **BookYour**Getaway. The logo itself is unchanged.
+- Client websites move to `<business-name>.bookyourgetaway.in`.
+
+### Fixes
+- **A site still on the very first name would have been stranded.** The rename carries a saved wordmark forward, but it did so by matching a list of literal name pairs — and each rename swept that list along with everything else, so after the last one the entry for the original name no longer said the original name. It now joins the two halves and compares them against the names the platform has traded under, which catches every spelling at once, and a test pins each one.
+- **The wordmark is now split before the text is swept.** The sweep rewrites any old name it finds, which turned the two halves into a single word and left the split with nothing to recognise.
+- Codes guests quote on the phone keep the `BMG` prefix: a code is not the name, and changing it would strand codes already printed and quoted. Say the word if you want `BYG` on new ones.
+
 ## 0.49.1 — 2026-12-01
 
 ### Fixes

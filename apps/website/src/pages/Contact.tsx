@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useAuth } from '@meridian/ui'
 import { ApiError, api } from '@meridian/shared/client'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
@@ -7,7 +8,16 @@ const TOPICS = ['Booking help', 'Hosting', 'Payments & refunds', 'Trust & safety
 
 export function Contact() {
   const { user } = useAuth()
-  const [form, setForm] = useState({ name: user?.name ?? '', email: user?.email ?? '', topic: 'Booking help', message: '' } as { name: string; email: string; topic: string; message: string })
+  // A page that sends people here can say what it is about, e.g. /contact?topic=Partnerships%20%26%20investors,
+  // so they do not have to find the right one in the list themselves.
+  const [params] = useSearchParams()
+  const asked = params.get('topic') ?? ''
+  const [form, setForm] = useState({
+    name: user?.name ?? '',
+    email: user?.email ?? '',
+    topic: TOPICS.includes(asked) ? asked : 'Booking help',
+    message: '',
+  } as { name: string; email: string; topic: string; message: string })
   const [fields, setFields] = useState<Record<string, string>>({})
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle')
   const [error, setError] = useState<string | null>(null)

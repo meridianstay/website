@@ -2,14 +2,14 @@ import type { ClientSiteView } from '@meridian/shared'
 import { versionLabel } from '@meridian/shared'
 import { LogoMark, useBrand, useCredit } from '@meridian/ui'
 
-// The client's footer. BookMyGetaway is named here properly rather than in small print: a guest booking
-// through this page is paying BookMyGetaway, and should be able to tell before they do.
+// The client's footer. BookYourGetaway is named here properly rather than in small print: a guest booking
+// through this page is paying BookYourGetaway, and should be able to tell before they do.
 
 export function ClientFooter({ site }: { site: ClientSiteView }) {
   const brand = useBrand()
   const credit = useCredit()
   const year = new Date().getFullYear()
-  const bookmygetaway = `https://${brand.name.toLowerCase().replace(/\s+/g, '')}.com`
+  const bookyourgetaway = `https://${brand.name.toLowerCase().replace(/\s+/g, '')}.com`
 
   return (
     <footer className="bg-white border-t border-slate-200 mt-16">
@@ -45,7 +45,7 @@ export function ClientFooter({ site }: { site: ClientSiteView }) {
             <span className="flex items-center gap-1.5">
               <span className="uppercase tracking-wider">Bookings powered by</span>
               <LogoMark size="sm" />
-              <a href={bookmygetaway} target="_blank" rel="noopener noreferrer" className="font-bold text-slate-500 hover:text-brand-600">
+              <a href={bookyourgetaway} target="_blank" rel="noopener noreferrer" className="font-bold text-slate-500 hover:text-brand-600">
                 {brand.name}{brand.accent}
               </a>
             </span>

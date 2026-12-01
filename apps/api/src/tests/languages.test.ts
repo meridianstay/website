@@ -84,18 +84,18 @@ describe('translating the words written in the control centre', () => {
   test('a translated heading replaces the English one everywhere it appears', async () => {
     const admin = await createUser('admin')
     await appearanceService.saveTranslations(admin.me, body({
-      mr: { 'Featured Getaways': 'निवडक बुक माय गेट अवे मुक्काम' },
+      mr: { 'Featured Getaways': 'निवडक बुक योर गेट अवे मुक्काम' },
       ta: { 'Featured Getaways': 'தேர்ந்தெடுத்த இடங்கள்' },
     }))
 
     const words = await contentRepo.translations('mr')
-    assert.equal(words['Featured Getaways'], 'निवडक बुक माय गेट अवे मुक्काम', 'what the control centre saved wins')
+    assert.equal(words['Featured Getaways'], 'निवडक बुक योर गेट अवे मुक्काम', 'what the control centre saved wins')
     assert.equal(words['Explore Property Types'], 'मालमत्तेचे प्रकार पाहा', 'and the starter pack fills the rest')
 
     const layout = await contentRepo.home()
     const marathi = translateDeep(layout, words)
     const titles = marathi.blocks.map((b) => b.title)
-    assert.ok(titles.includes('निवडक बुक माय गेट अवे मुक्काम'))
+    assert.ok(titles.includes('निवडक बुक योर गेट अवे मुक्काम'))
     assert.ok(titles.includes('मालमत्तेचे प्रकार पाहा'))
 
     // Tamil has no starter pack, so only the one saved sentence changes.
@@ -131,7 +131,7 @@ describe('translating the words written in the control centre', () => {
     const all = groups.flatMap((g) => g.strings)
     assert.ok(all.includes('Featured Getaways'), 'a homepage heading')
     assert.ok(all.includes(defaultSiteSettings.footer.tagline), 'the footer tagline')
-    assert.ok(all.includes('About BookMyGetaway'), 'a footer column heading')
+    assert.ok(all.includes('About BookYourGetaway'), 'a footer column heading')
     assert.ok(all.some((s) => s === defaultAbout.hero.tagline), 'the About us tagline')
     // Never a link, a photo or a colour.
     assert.ok(!all.some((s) => s.startsWith('http') || s.startsWith('/') || /^#[0-9a-f]{6}$/i.test(s)), 'only real wording')

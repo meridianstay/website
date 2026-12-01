@@ -12,7 +12,7 @@ export function AdminLogin() {
   const [notAdmin, setNotAdmin] = useState(false)
 
   useEffect(() => {
-    document.title = 'Control center · BookMyGetaway'
+    document.title = 'Control center · BookYourGetaway'
   }, [])
   useEffect(() => {
     if (!user) return
@@ -26,7 +26,7 @@ export function AdminLogin() {
         <div className="flex items-center gap-3 mb-6">
           <LogoMark />
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-slate-400">BookMyGetaway</p>
+            <p className="text-xs font-bold uppercase tracking-widest text-slate-400">BookYourGetaway</p>
             <h1 className="text-xl font-extrabold text-slate-900">Control center</h1>
           </div>
         </div>

@@ -79,7 +79,7 @@ export function Analytics() {
           <BarList rows={data.topPages} empty="No pages have been opened yet." tone="yellow" />
         </ChartPanel>
 
-        <Panel title="Your stays" subtitle="How often each one is looked at — on your own website and on the BookMyGetaway marketplace — and how often that becomes a booking.">
+        <Panel title="Your stays" subtitle="How often each one is looked at — on your own website and on the BookYourGetaway marketplace — and how often that becomes a booking.">
           {data.listings.length === 0 ? (
             <EmptyState icon="house-chimney" title="No listings yet"
               body="Add a stay and its visits and bookings appear here."
@@ -120,7 +120,7 @@ export function Analytics() {
           )}
         </Panel>
 
-        <Panel title="Your own Google and Meta reports" subtitle="Attached by the BookMyGetaway team for the whole platform.">
+        <Panel title="Your own Google and Meta reports" subtitle="Attached by the BookYourGetaway team for the whole platform.">
           <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
             <Attached on={data.integrations.ga4} name="Google Analytics" note="Audience, acquisition and behaviour reports in GA4." />
             <Attached on={data.integrations.metaPixel} name="Meta pixel" note="Facebook and Instagram ad reporting and retargeting." />

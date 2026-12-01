@@ -17,7 +17,7 @@ import { appError, createLiveListing, createUser, day, resetDatabase, today, typ
 // address the browser actually came from, never from the beacon, so one client's site can never
 // be made to write into another's figures.
 
-const SITE = 'https://bookmygetaway.in'
+const SITE = 'https://bookyourgetaway.in'
 
 const beacon = (over: Record<string, unknown> = {}) => ({ path: '/', width: 1280, first: true, ...over })
 
@@ -40,18 +40,18 @@ async function clientWithSite(businessName: string): Promise<TestUser> {
 
 describe('working out where a visit came from', () => {
   test('our own pages are people moving around, not a new source', () => {
-    assert.equal(sourceFor('https://bookmygetaway.in/search', 'bookmygetaway.in').source, 'direct')
-    assert.equal(sourceFor('https://www.bookmygetaway.in/search', 'bookmygetaway.in').source, 'direct')
-    assert.equal(sourceFor('', 'bookmygetaway.in').source, 'direct')
-    assert.equal(sourceFor('not a url', 'bookmygetaway.in').source, 'direct')
+    assert.equal(sourceFor('https://bookyourgetaway.in/search', 'bookyourgetaway.in').source, 'direct')
+    assert.equal(sourceFor('https://www.bookyourgetaway.in/search', 'bookyourgetaway.in').source, 'direct')
+    assert.equal(sourceFor('', 'bookyourgetaway.in').source, 'direct')
+    assert.equal(sourceFor('not a url', 'bookyourgetaway.in').source, 'direct')
   })
 
   test('search engines, social, and everything else', () => {
-    assert.equal(sourceFor('https://www.google.co.in/search?q=coorg', 'bookmygetaway.in').source, 'search')
-    assert.equal(sourceFor('https://duckduckgo.com/', 'bookmygetaway.in').source, 'search')
-    assert.equal(sourceFor('https://l.facebook.com/', 'bookmygetaway.in').source, 'social')
-    assert.equal(sourceFor('https://t.co/abc', 'bookmygetaway.in').source, 'social')
-    const other = sourceFor('https://tripadvisor.in/page', 'bookmygetaway.in')
+    assert.equal(sourceFor('https://www.google.co.in/search?q=coorg', 'bookyourgetaway.in').source, 'search')
+    assert.equal(sourceFor('https://duckduckgo.com/', 'bookyourgetaway.in').source, 'search')
+    assert.equal(sourceFor('https://l.facebook.com/', 'bookyourgetaway.in').source, 'social')
+    assert.equal(sourceFor('https://t.co/abc', 'bookyourgetaway.in').source, 'social')
+    const other = sourceFor('https://tripadvisor.in/page', 'bookyourgetaway.in')
     assert.equal(other.source, 'referral')
     assert.equal(other.via, 'tripadvisor.in', 'a referral is named, so it can be ranked')
   })
@@ -152,7 +152,7 @@ describe('counting a visit', () => {
 
   test('a visit to a client’s own website lands in that client’s figures, not the marketplace’s', async () => {
     const host = await clientWithSite('Green Valley Farmstays')
-    await analyticsService.collect(beacon({ path: '/' }), 'https://green-valley-farmstays.bookmygetaway.in')
+    await analyticsService.collect(beacon({ path: '/' }), 'https://green-valley-farmstays.bookyourgetaway.in')
 
     const [theirs] = await analyticsRepo.range(clientScope(host.me.id), today, today)
     assert.equal(theirs.views, 1)
@@ -167,7 +167,7 @@ describe('counting a visit', () => {
     // The body claims to be the other client's site; the address the browser came from is what counts.
     await analyticsService.collect(
       { ...beacon(), path: '/', referrer: '' } as never,
-      'https://green-valley-farmstays.bookmygetaway.in',
+      'https://green-valley-farmstays.bookyourgetaway.in',
     )
     assert.equal((await analyticsRepo.range(clientScope(one.me.id), today, today))[0].views, 1)
     assert.equal((await analyticsRepo.range(clientScope(two.me.id), today, today))[0].views, 0)
@@ -189,7 +189,7 @@ describe('counting a visit', () => {
     const { analytics } = await contentRepo.settings()
     await contentService.saveSetting(admin.me, 'analytics', { ...analytics, trackClientSites: false })
 
-    await analyticsService.collect(beacon(), 'https://green-valley-farmstays.bookmygetaway.in')
+    await analyticsService.collect(beacon(), 'https://green-valley-farmstays.bookyourgetaway.in')
     assert.equal((await analyticsRepo.range(clientScope(host.me.id), today, today))[0].views, 0)
     // The marketplace itself is unaffected.
     await analyticsService.collect(beacon(), SITE)
@@ -363,7 +363,7 @@ describe('whose views a client is shown', () => {
     const stay = await createLiveListing(host, { title: 'Counted both ways' })
 
     // One visit to their own site, and three people looking at the stay on the marketplace.
-    await analyticsService.collect(beacon({ path: '/' }), 'https://green-valley-farmstays.bookmygetaway.in')
+    await analyticsService.collect(beacon({ path: '/' }), 'https://green-valley-farmstays.bookyourgetaway.in')
     for (let i = 0; i < 3; i++) {
       await analyticsService.collect(beacon({ path: '/stays/x', propertyId: stay, first: false }), SITE)
     }

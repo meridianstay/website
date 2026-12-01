@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "BookMyGetaway",
-  "short_name": "BookMyGetaway",
+  "name": "BookYourGetaway",
+  "short_name": "BookYourGetaway",
   "description": "Book handpicked farmstays, forest cottages, resorts and villas across India.",
   "start_url": "/?source=app",
   "scope": "/",

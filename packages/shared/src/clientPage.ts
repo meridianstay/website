@@ -62,7 +62,7 @@ export type ClientPageLayout = 'sidebar' | 'stacked'
 
 export interface ClientPageDesign {
   layout: ClientPageLayout
-  /** The colour of the buttons and headings. Empty uses BookMyGetaway's green. */
+  /** The colour of the buttons and headings. Empty uses BookYourGetaway's green. */
   accent: string
   /** A photo behind the client's name at the top, or a plain band of colour. */
   heroStyle: 'photo' | 'plain'
@@ -70,7 +70,7 @@ export interface ClientPageDesign {
 }
 
 export const ACCENT_CHOICES: { value: string; label: string }[] = [
-  { value: '', label: 'BookMyGetaway green' },
+  { value: '', label: 'BookYourGetaway green' },
   { value: '#0f766e', label: 'Deep teal' },
   { value: '#b45309', label: 'Amber' },
   { value: '#9d174d', label: 'Plum' },

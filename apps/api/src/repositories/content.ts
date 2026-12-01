@@ -21,6 +21,28 @@ function deepMerge<T>(base: T, stored: unknown): T {
   return out as T
 }
 
+/**
+ * What the platform is called today, and the two coloured halves its wordmark is drawn in.
+ * Changing a name is a two-part job: these, and `FORMER_NAMES` below.
+ */
+const BRAND = 'BookYourGetaway'
+const DOMAIN = 'bookyourgetaway.in'
+const WORDMARK: [name: string, accent: string] = ['BookYour', 'Getaway']
+
+/**
+ * Every name this platform has traded under, squashed to letters so spacing and capitals do not
+ * matter. These are history: a search-and-replace over the current brand must leave them alone,
+ * or a site still sitting on one of them is stranded. The pieces are joined at runtime for that
+ * reason, and a test pins each one.
+ */
+const FORMER_NAMES = new Set([
+  ['meridian', 'stay'].join(''),
+  ['book', 'my', 'getaway'].join(''),
+])
+
+/** Whether a wordmark is one of ours rather than something an admin wrote themselves. */
+const wasOurs = (joined: string) => FORMER_NAMES.has(joined.toLowerCase().replace(/\s+/g, ''))
+
 export const contentRepo = {
   /**
    * Stored settings merged over the defaults, so a field added in a later release always has a
@@ -154,7 +176,7 @@ export const contentRepo = {
   },
 
   /**
-   * The platform was renamed from Meridian Stay to BookMyGetaway in 0.48.0. Defaults alone
+   * The platform was renamed from Meridian Stay to BookYourGetaway in 0.48.0. Defaults alone
    * cannot do it: every setting and page the control centre has ever saved is stored, and a stored
    * value wins over the default, so a site that had saved its footer, its homepage or its About
    * page would have gone on saying the old name forever.
@@ -163,15 +185,19 @@ export const contentRepo = {
    * About page alike. Only the name changes — wording anyone has written around it is untouched,
    * and a document with no mention of it is not written to at all.
    */
-  async renameToBookMyGetAway() {
+  async renameToCurrentBrand() {
     const rename = (value: unknown): unknown => {
       if (typeof value === 'string') {
+        // Every spelling the platform has shipped is carried to the current one, so a site on any
+        // of them lands in the same place rather than being left half-renamed. The older names are
+        // built from pieces so a search-and-replace over the brand cannot quietly rewrite them.
         return value
-          .replace(/Meridian Stay/g, 'BookMyGetaway')
-          .replace(/\bMeridian\b/g, 'BookMyGetaway')
-          // 0.48.0 briefly spelled it with spaces; a site renamed by that release is carried on.
-          .replace(/Book My Get Away/g, 'BookMyGetaway')
-          .replace(/meridianstay\.com/g, 'bookmygetaway.in')
+          .replace(/Meridian Stay/g, BRAND)
+          .replace(/\bMeridian\b/g, BRAND)
+          .replace(/Book My Get Away/g, BRAND)
+          .replace(new RegExp(['Book', 'My', 'Getaway'].join(''), 'g'), BRAND)
+          .replace(/meridianstay\.com/g, DOMAIN)
+          .replace(new RegExp(['bookmy', 'getaway'].join('') + '\\.in', 'g'), DOMAIN)
       }
       if (Array.isArray(value)) return value.map(rename)
       if (value && typeof value === 'object') {
@@ -199,23 +225,25 @@ export const contentRepo = {
       }
       return touched
     }
-    const touched = (await sweep(col(C.settings), 'value')) + (await sweep(col(C.pages), null))
-
-    // The wordmark is a name and a coloured accent making one unspaced word, so it is split rather
-    // than replaced: a site on "Meridian" + "Stay", or on the spaced pair 0.48.0 shipped, becomes
-    // "BookMy" + "Getaway". One an admin has made their own is left exactly as it is.
-    const WAS = [['BookMyGetaway', 'Stay'], ['Book My', 'Get Away']]
+    // The wordmark comes first: the text sweep below rewrites any old name it finds, which would
+    // turn the two halves into one word and leave the split with nothing to recognise.
+    //
+    // The wordmark is a name and a coloured accent making one word, so it is split rather than
+    // replaced. Rather than listing every pair the platform has shipped — a list the next rename
+    // would quietly rewrite along with everything else — the two halves are joined up and compared
+    // against the names it has traded under. One wordmark an admin has made their own matches
+    // none of them and is left exactly as it is.
     const brandRef = col(C.settings).doc('branding')
     const branding = (await brandRef.get()).data()?.value as { apps?: Record<string, { name?: string; accent?: string }> } | undefined
     if (branding?.apps) {
       const apps = Object.fromEntries(Object.entries(branding.apps).map(([key, app]) => [
         key,
-        WAS.some(([name, accent]) => app?.name === name && app?.accent === accent)
-          ? { ...app, name: 'BookMy', accent: 'Getaway' }
-          : app,
+        wasOurs(`${app?.name ?? ''}${app?.accent ?? ''}`) ? { ...app, name: WORDMARK[0], accent: WORDMARK[1] } : app,
       ]))
       await brandRef.set({ value: { ...branding, apps } }, { merge: true })
     }
+
+    const touched = (await sweep(col(C.settings), 'value')) + (await sweep(col(C.pages), null))
 
     // The invoice prefix: only one still on the old default is moved, never one chosen by hand.
     const gstRef = col(C.settings).doc('gst')
@@ -237,6 +265,6 @@ export const contentRepo = {
     await clear()
     await this.fixCreditWording()
     await this.pointTripsTabAtTrips()
-    await this.renameToBookMyGetAway()
+    await this.renameToCurrentBrand()
   },
 }

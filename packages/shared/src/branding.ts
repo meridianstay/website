@@ -33,7 +33,7 @@ export const BRAND_APPS: { app: BrandApp; label: string; where: string }[] = [
   { app: 'admin', label: 'Control centre', where: 'This panel.' },
 ]
 
-const blank = { logoUrl: '', faviconUrl: '', splashUrl: '', showName: true, name: 'BookMy', accent: 'Getaway' }
+const blank = { logoUrl: '', faviconUrl: '', splashUrl: '', showName: true, name: 'BookYour', accent: 'Getaway' }
 
 export const defaultBranding: BrandingSettings = {
   apps: {
@@ -121,7 +121,7 @@ export const defaultFooter: FooterSettings = {
   tagline: 'Your premium ecosystem for farmstays, boutique resorts, woodland cottages, and luxury villas.',
   columns: [
     {
-      heading: 'About BookMyGetaway',
+      heading: 'About BookYourGetaway',
       links: [
         { label: 'About us', url: '/about' },
         { label: 'How it works', url: '/how-it-works' },
@@ -156,7 +156,7 @@ export const defaultFooter: FooterSettings = {
     { label: 'Terms', url: '/terms' },
     { label: 'Sitemap', url: '/sitemap' },
   ],
-  copyright: '© {year} BookMyGetaway Inc. All rights reserved.',
+  copyright: '© {year} BookYourGetaway Inc. All rights reserved.',
   credit: { label: 'Designed & Developed by Digitech Miner', url: 'https://digitechminer.com' },
 }
 

@@ -255,7 +255,7 @@ describe('what leaves the API', () => {
     for (const key of PRIVATE_SETTING_KEYS) assert.ok(!(key in published), `${key} must not be sent to visitors`)
     // Notification wording was the worst of it: twelve messages on every page load.
     assert.ok(!JSON.stringify(published).includes(defaultSiteSettings.notifications.templates['booking.confirmed'].subject))
-    // A host is shown what BookMyGetaway's share will be, so commission stays.
+    // A host is shown what BookYourGetaway's share will be, so commission stays.
     assert.ok('commission' in published)
     assert.ok('branding' in published && 'theme' in published && 'header' in published)
   })
@@ -346,17 +346,33 @@ describe('renaming a site that had already saved its own content', () => {
       updatedAt: nowISO(), updatedBy: null,
     })
 
-    await contentRepo.renameToBookMyGetAway()
+    await contentRepo.renameToCurrentBrand()
 
     const stored = (await col(C.settings).doc('footer').get()).data()!.value as { copyright: string; columns: unknown[] }
-    assert.equal(stored.copyright, '© {year} BookMyGetaway Inc. All rights reserved.')
+    assert.equal(stored.copyright, '© {year} BookYourGetaway Inc. All rights reserved.')
     assert.ok(stored.columns.length, 'the rest of the footer survives')
 
     const page = (await col(C.pages).doc('about-us').get()).data() as { title: string; intro: string; sections: { body: string[] }[] }
-    assert.equal(page.title, 'About BookMyGetaway')
-    assert.equal(page.intro, 'BookMyGetaway connects travellers with nature stays. Write to us at hello@bookmygetaway.in.')
-    assert.equal(page.sections[0].body[0], 'Every stay on BookMyGetaway is visited by our team.')
+    assert.equal(page.title, 'About BookYourGetaway')
+    assert.equal(page.intro, 'BookYourGetaway connects travellers with nature stays. Write to us at hello@bookyourgetaway.in.')
+    assert.equal(page.sections[0].body[0], 'Every stay on BookYourGetaway is visited by our team.')
     assert.equal(page.sections[0].body[1], 'Nothing about this sentence mentions the brand.', 'wording around the name is untouched')
+  })
+
+  test('a wordmark on any name the platform has used is carried to the current one', async () => {
+    // Each of these shipped at some point. A site sitting on any of them must land in the same
+    // place; before this was made structural, a site still on the very first pair was missed.
+    for (const [name, accent] of [['Meridian', 'Stay'], ['Book My', 'Get Away'], ['BookMy', 'Getaway']]) {
+      const { branding } = await contentRepo.settings()
+      const apps = structuredClone(branding.apps)
+      apps.website = { ...apps.website, name, accent }
+      await col(C.settings).doc('branding').set({ value: { ...branding, apps }, updatedAt: nowISO(), updatedBy: null })
+
+      await contentRepo.renameToCurrentBrand()
+
+      const saved = (await col(C.settings).doc('branding').get()).data()!.value as { apps: Record<string, { name: string; accent: string }> }
+      assert.deepEqual([saved.apps.website.name, saved.apps.website.accent], ['BookYour', 'Getaway'], `${name} + ${accent}`)
+    }
   })
 
   test('the wordmark is split into the new name and accent', async () => {
@@ -366,23 +382,23 @@ describe('renaming a site that had already saved its own content', () => {
     apps.admin = { ...apps.admin, name: 'Acme', accent: 'Travel' }
     await col(C.settings).doc('branding').set({ value: { ...branding, apps }, updatedAt: nowISO(), updatedBy: null })
 
-    await contentRepo.renameToBookMyGetAway()
+    await contentRepo.renameToCurrentBrand()
 
     const saved = (await col(C.settings).doc('branding').get()).data()!.value as { apps: Record<string, { name: string; accent: string }> }
-    assert.deepEqual([saved.apps.website.name, saved.apps.website.accent], ['BookMy', 'Getaway'])
+    assert.deepEqual([saved.apps.website.name, saved.apps.website.accent], ['BookYour', 'Getaway'])
     // The two halves are one word, so joining them must not introduce a space.
-    assert.equal(`${saved.apps.website.name}${saved.apps.website.accent}`, 'BookMyGetaway')
+    assert.equal(`${saved.apps.website.name}${saved.apps.website.accent}`, 'BookYourGetaway')
     assert.deepEqual([saved.apps.admin.name, saved.apps.admin.accent], ['Acme', 'Travel'], 'a name an admin chose is left alone')
   })
 
   test('the invoice prefix moves only if it was still the old default', async () => {
     const { gst } = await contentRepo.settings()
     await col(C.settings).doc('gst').set({ value: { ...gst, invoicePrefix: 'MS' }, updatedAt: nowISO(), updatedBy: null })
-    await contentRepo.renameToBookMyGetAway()
+    await contentRepo.renameToCurrentBrand()
     assert.equal(((await col(C.settings).doc('gst').get()).data()!.value as { invoicePrefix: string }).invoicePrefix, 'BMG')
 
     await col(C.settings).doc('gst').set({ value: { ...gst, invoicePrefix: 'GVF' }, updatedAt: nowISO(), updatedBy: null })
-    await contentRepo.renameToBookMyGetAway()
+    await contentRepo.renameToCurrentBrand()
     assert.equal(((await col(C.settings).doc('gst').get()).data()!.value as { invoicePrefix: string }).invoicePrefix, 'GVF')
   })
 
@@ -391,8 +407,8 @@ describe('renaming a site that had already saved its own content', () => {
     await col(C.settings).doc('footer').set({
       value: { ...footer, copyright: '© {year} Meridian Stay Inc.' }, updatedAt: nowISO(), updatedBy: null,
     })
-    assert.ok((await contentRepo.renameToBookMyGetAway()) > 0)
-    assert.equal(await contentRepo.renameToBookMyGetAway(), 0, 'nothing left to rename')
+    assert.ok((await contentRepo.renameToCurrentBrand()) > 0)
+    assert.equal(await contentRepo.renameToCurrentBrand(), 0, 'nothing left to rename')
   })
 })
 
@@ -406,7 +422,7 @@ describe('what the rename must not touch', () => {
       updatedAt: nowISO(), updatedBy: null,
     })
 
-    await contentRepo.renameToBookMyGetAway()
+    await contentRepo.renameToCurrentBrand()
 
     const saved = (await col(C.settings).doc('gst').get()).data()!.value as { legalName: string; gstin: string; invoicePrefix: string }
     // Renaming a trading name does not rename the company at the registrar, and a GSTIN belongs to
@@ -423,7 +439,7 @@ describe('what the rename must not touch', () => {
       supplier: { legalName: 'Meridian Stay Private Limited', gstin: '29ABCDE1234F1Z5' },
       description: 'Accommodation booked on Meridian Stay',
     })
-    await contentRepo.renameToBookMyGetAway()
+    await contentRepo.renameToCurrentBrand()
     const after = (await col(C.invoices).doc(number.replace(/\//g, '-')).get()).data() as { supplier: { legalName: string }; description: string }
     assert.equal(after.supplier.legalName, 'Meridian Stay Private Limited', 'a tax document is never rewritten')
     assert.equal(after.description, 'Accommodation booked on Meridian Stay')
@@ -443,18 +459,18 @@ describe('the wordmark is one unspaced word', () => {
       updatedAt: nowISO(), updatedBy: null,
     })
 
-    await contentRepo.renameToBookMyGetAway()
+    await contentRepo.renameToCurrentBrand()
 
     const saved = (await col(C.settings).doc('branding').get()).data()!.value as { apps: Record<string, { name: string; accent: string }> }
-    assert.deepEqual([saved.apps.website.name, saved.apps.website.accent], ['BookMy', 'Getaway'])
+    assert.deepEqual([saved.apps.website.name, saved.apps.website.accent], ['BookYour', 'Getaway'])
     const credit = (await col(C.settings).doc('footer').get()).data()!.value as { copyright: string }
-    assert.equal(credit.copyright, '© {year} BookMyGetaway Inc. All rights reserved.')
+    assert.equal(credit.copyright, '© {year} BookYourGetaway Inc. All rights reserved.')
   })
 
   test('the default wordmark joins up with no space in it', () => {
     const { apps } = defaultBranding
     for (const [key, app] of Object.entries(apps)) {
-      assert.equal(`${app.name}${app.accent}`, 'BookMyGetaway', `${key} spells the brand`)
+      assert.equal(`${app.name}${app.accent}`, 'BookYourGetaway', `${key} spells the brand`)
       assert.ok(!app.name.includes(' ') && !app.accent.includes(' '), `${key} has no space in either half`)
     }
   })

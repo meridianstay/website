@@ -64,15 +64,15 @@ describe('reading another platform’s calendar', () => {
 
 describe('publishing our own calendar', () => {
   test('what we write can be read back', () => {
-    const ics = buildICS('Green Valley — BookMyGetaway', [
-      { start: '2027-05-01', end: '2027-05-04', summary: 'Booked on BookMyGetaway', uid: 'bookmygetaway-booking-MS-ABC123' },
+    const ics = buildICS('Green Valley — BookYourGetaway', [
+      { start: '2027-05-01', end: '2027-05-04', summary: 'Booked on BookYourGetaway', uid: 'bookyourgetaway-booking-MS-ABC123' },
     ])
     assert.match(ics, /BEGIN:VCALENDAR/)
     assert.match(ics, /DTSTART;VALUE=DATE:20270501/)
     // Lines end the way the format wants them to.
     assert.ok(ics.includes('\r\n'))
     const back = parseICS(ics)
-    assert.deepEqual(back, [{ start: '2027-05-01', end: '2027-05-04', summary: 'Booked on BookMyGetaway', uid: 'bookmygetaway-booking-MS-ABC123' }])
+    assert.deepEqual(back, [{ start: '2027-05-01', end: '2027-05-04', summary: 'Booked on BookYourGetaway', uid: 'bookyourgetaway-booking-MS-ABC123' }])
   })
 
   test('commas and semicolons in a name do not break the file', () => {
@@ -148,6 +148,6 @@ describe('syncing a stay', () => {
     assert.ok(events.some((e) => e.summary === 'Family visiting'))
     // Nothing about who is staying, what they paid, or how to reach them.
     assert.ok(!ics.includes(guest.me.name))
-    assert.ok(!/MS-[A-Z0-9]{6}(?!.*bookmygetaway-booking)/.test(ics.replace(/bookmygetaway-booking-MS-[A-Z0-9]+/g, '')))
+    assert.ok(!/MS-[A-Z0-9]{6}(?!.*bookyourgetaway-booking)/.test(ics.replace(/bookyourgetaway-booking-MS-[A-Z0-9]+/g, '')))
   })
 })

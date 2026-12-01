@@ -1,6 +1,6 @@
 # Data and backend
 
-BookMyGetaway runs entirely on **Firebase**:
+BookYourGetaway runs entirely on **Firebase**:
 
 | Firebase service | What it holds |
 | --- | --- |

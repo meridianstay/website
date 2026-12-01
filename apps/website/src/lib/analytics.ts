@@ -7,7 +7,7 @@ import { isGa4Id, isGtmId, isMetaPixelId, type AnalyticsSettings, type VisitBeac
 // trail. The only thing remembered in the browser is the date of the last page sent, which is how
 // a second page in the same day counts as another view but not another visitor.
 
-const SEEN_KEY = 'bookmygetaway.seen'
+const SEEN_KEY = 'bookyourgetaway.seen'
 
 /** Whether this is the first page this browser has sent today. Storage can refuse; that is fine. */
 function firstToday(): boolean {
