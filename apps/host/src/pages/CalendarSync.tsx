@@ -96,11 +96,13 @@ function StayPanel({ stay, onChanged }: { stay: PropertySync; onChanged: () => v
 
 function FeedRow({ feed, onChanged }: { feed: CalendarFeed; onChanged: () => void }) {
   const [busy, setBusy] = useState<'sync' | 'remove' | null>(null)
+  // Falls back rather than indexing straight into the map: a row with a status this page has not
+  // heard of should show as unknown, not take the whole screen down with it.
   const badge = {
     new: ['bg-slate-100 text-slate-600', 'Not read yet'],
     ok: ['bg-brand-100 text-brand-700', 'Working'],
     failing: ['bg-rose-100 text-rose-700', 'Not working'],
-  }[feed.status]
+  }[feed.status] ?? ['bg-slate-100 text-slate-600', 'Unknown']
 
   const act = async (what: 'sync' | 'remove') => {
     setBusy(what)

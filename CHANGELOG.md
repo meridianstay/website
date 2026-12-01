@@ -2,6 +2,13 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.50.1 — 2026-12-01
+
+### Fixes
+- **Calendar sync in the client portal showed nothing but an error.** The secret behind a stay's export link — the link other platforms read your dates from — is kept alongside the calendars you have connected, because it belongs to the same stay. It is not a calendar: it has no name, no address and no status. It was being listed as one, so the page was handed a row it could say nothing about and the whole screen went blank, whether or not the client had ever connected anything.
+- The export link is now left out of every list of calendars, so it can no longer be read, synced or removed as if it were one. Counts of connected and failing calendars in the control centre and on the client's dashboard were inflated by it in the same way, and are right again.
+- A connected calendar whose status this page does not recognise now shows as unknown instead of taking the screen down with it.
+
 ## 0.50.0 — 2026-12-01
 
 ### BookMyGetaway is now BookYourGetaway

@@ -151,3 +151,47 @@ describe('syncing a stay', () => {
     assert.ok(!/MS-[A-Z0-9]{6}(?!.*bookyourgetaway-booking)/.test(ics.replace(/bookyourgetaway-booking-MS-[A-Z0-9]+/g, '')))
   })
 })
+
+describe('the export link is not one of the calendars being read', () => {
+  beforeEach(resetDatabase)
+
+  /**
+   * The secret behind a stay's export link is kept in the same collection as the feeds, because it
+   * belongs to the same stay. It is not a feed: it has no name, no address and no status. Listing
+   * it as one handed the client's Calendar sync page a row it could say nothing about, and the
+   * whole page went blank.
+   */
+  test('asking for a stay’s export link does not invent a calendar to read', async () => {
+    const host = await createUser('host')
+    const id = await createLiveListing(host)
+
+    await calendarSyncService.exportUrl(id)
+
+    assert.deepEqual(await calendarFeedsRepo.forProperty(id), [], 'nothing to read yet')
+    assert.deepEqual(await calendarFeedsRepo.forProperties([id]), [])
+    assert.deepEqual(await calendarFeedsRepo.list(), [])
+    const [stay] = await calendarSyncService.forHost(host.me)
+    assert.deepEqual(stay.feeds, [], 'and the page is given nothing it cannot draw')
+    assert.ok(stay.exportUrl, 'while the link itself is still there')
+  })
+
+  test('once a calendar is connected, that one is listed and the export link still is not', async () => {
+    const host = await createUser('host')
+    const id = await createLiveListing(host)
+    await calendarSyncService.exportUrl(id)
+    const feed = await calendarSyncService.add(host.me, { propertyId: id, platform: 'other', url: 'http://127.0.0.1:9/cal.ics', name: 'Other' })
+
+    const listed = await calendarFeedsRepo.forProperty(id)
+    assert.equal(listed.length, 1)
+    assert.equal(listed[0].id, feed.id)
+    // Everything the page needs to draw a row is there.
+    assert.ok(listed[0].name && listed[0].url && listed[0].status)
+  })
+
+  test('an export token cannot be read, synced or removed as if it were a feed', async () => {
+    const host = await createUser('host')
+    const id = await createLiveListing(host)
+    await calendarSyncService.exportUrl(id)
+    assert.equal(await calendarFeedsRepo.find(`export-${id}`), null)
+  })
+})
