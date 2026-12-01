@@ -2,6 +2,11 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.49.1 — 2026-12-01
+
+### Fixes
+- **Website content → Logos, tab icons and preloaders was overflowing its card.** Three picture fields share one narrow column there, and each one laid its preview and its buttons side by side — the preview alone ate the column, so the Upload button and "Paste a link instead" spilled out past the card's edge and were cut off. In a narrow column the preview now sits above its buttons, the buttons read "Upload" and "Paste link", and nothing escapes the card at any width. The same field is used by the About us and homepage editors, which were cramped in the same way and are fixed with it.
+
 ## 0.49.0 — 2026-12-01
 
 ### Analytics, in the control centre and in every client's portal
