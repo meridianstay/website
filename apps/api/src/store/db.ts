@@ -39,6 +39,8 @@ export const C = {
   invoices: 'invoices',
   /** A client's own GST registration, which their guests' invoices are raised under. */
   hostTax: 'hostTax',
+  /** One document per scope per day of visit counts. Nothing about a person is in them. */
+  analyticsDays: 'analyticsDays',
 } as const
 
 export const col = (name: string) => firestore.collection(name)

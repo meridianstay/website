@@ -63,15 +63,16 @@ const immutable = { 'Cache-Control': 'public, max-age=31536000, immutable' }
  */
 const csp = [
   "default-src 'self'",
-  // Razorpay Checkout; Google's reCAPTCHA, which phone sign-in uses.
-  "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.google.com https://www.gstatic.com",
+  // Razorpay Checkout; Google's reCAPTCHA, which phone sign-in uses; the Google and Meta tags,
+  // which only load at all once an admin has attached them on the Analytics screen.
+  "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.google.com https://www.gstatic.com https://www.googletagmanager.com https://connect.facebook.net",
   // Tailwind ships real stylesheets, but React writes inline styles for the client page colours.
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   // Uploaded photos, map tiles, and the stock images the demo content points at.
-  "img-src 'self' data: blob: https://firebasestorage.googleapis.com https://*.tile.openstreetmap.org https://images.unsplash.com https://placehold.co",
+  "img-src 'self' data: blob: https://firebasestorage.googleapis.com https://*.tile.openstreetmap.org https://images.unsplash.com https://placehold.co https://www.facebook.com https://www.google-analytics.com",
   // Firebase sign-in and storage, the geocoder behind the map pin, Razorpay.
-  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://nominatim.openstreetmap.org https://api.razorpay.com https://lumberjack.razorpay.com",
+  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://nominatim.openstreetmap.org https://api.razorpay.com https://lumberjack.razorpay.com https://www.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://connect.facebook.net",
   // The payment window, reCAPTCHA, and the video a listing may link to.
   "frame-src 'self' https://checkout.razorpay.com https://www.google.com https://api.razorpay.com https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com",
   "frame-ancestors 'none'",

@@ -18,9 +18,11 @@ const Subscription = lazy(() => import('./pages/Subscription').then((m) => ({ de
 const CalendarSync = lazy(() => import('./pages/CalendarSync').then((m) => ({ default: m.CalendarSync })))
 const PageEditor = lazy(() => import('./pages/PageEditor').then((m) => ({ default: m.PageEditor })))
 const Invoices = lazy(() => import('./pages/Invoices').then((m) => ({ default: m.Invoices })))
+const Analytics = lazy(() => import('./pages/Analytics').then((m) => ({ default: m.Analytics })))
 
 const nav: NavItem[] = [
-  { to: '/', label: 'host.dashboard', icon: 'chart-line', end: true },
+  { to: '/', label: 'host.dashboard', icon: 'gauge-high', end: true },
+  { to: '/analytics', label: 'Analytics', icon: 'chart-line' },
   { to: '/listings', label: 'host.myListings', icon: 'house-chimney' },
   { to: '/bookings', label: 'host.bookings', icon: 'calendar-days' },
   { to: '/promotions', label: 'host.promotions', icon: 'bullhorn' },
@@ -46,6 +48,7 @@ export default function App() {
               <AppShell app="host" nav={nav}>
                 <Routes>
                   <Route index element={<Dashboard />} />
+                  <Route path="analytics" element={<Suspense fallback={<BrandLoader />}><Analytics /></Suspense>} />
                   <Route path="listings" element={<Suspense fallback={<BrandLoader />}><MyListings /></Suspense>} />
                   <Route path="listings/:id/edit" element={<Suspense fallback={<BrandLoader />}><ListingEditor /></Suspense>} />
                   <Route path="listings/:id/calendar" element={<Suspense fallback={<BrandLoader />}><ListingCalendar /></Suspense>} />

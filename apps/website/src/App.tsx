@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
+import { useVisitCounter } from './lib/useVisitCounter'
 import { BrandLoader, RequireAuth, useHideSplash } from '@meridian/ui'
 import { Layout } from './components/Layout'
 import { ClientApp } from './ClientApp'
@@ -26,6 +27,7 @@ const page = (node: React.ReactNode) => <Suspense fallback={<BrandLoader />}>{no
 
 export default function App() {
   useHideSplash()
+  useVisitCounter()
   const { site, loading } = useClientSite()
   // Until we know whose address this is, nothing is drawn: a client's customer should never be
   // shown the marketplace for a moment first.

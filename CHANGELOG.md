@@ -2,6 +2,26 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.49.0 — 2026-12-01
+
+### Analytics, in the control centre and in every client's portal
+A new **Analytics** menu in both panels: who comes, what they look at, and what it turns into.
+
+- **The counting is our own and needs nothing attached.** Each page sends one short beacon and the API adds it to that day's totals. No address, no name, no visitor id, no trail of one person through the site — only how many. A second page the same day is another view but not another visitor.
+- **The control centre** sees the marketplace and every client beside it: visitors, pages viewed, bookings, guest payments, how many visitors go on to book, pages per visitor, visits to clients' own websites and how many arrived from a search engine — each against the period before it. Then traffic over time, bookings and money over time, where visitors came from, what they were using, the busiest pages, every listing ranked by views against what it actually booked, and every client ranked by what they earned.
+- **Each client** sees the same shape for themselves: their own website's traffic, their pages, their sources, and **their stays ranked by views** — counted on their own website *and* on the marketplace, because a stay found through the marketplace is theirs too. Their bookings and payments come from their own records.
+- **Search engines**: addresses in sitemap.xml, live listings, published and draft pages, listings whose description is too thin for a search engine, listings with no photo, which engines sent visitors, and whether Search Console is verified.
+- **Google and Meta attach under Settings → Analytics**: a GA4 measurement id, a Meta pixel, a Tag Manager container and a Search Console token. Each loads only once its id is saved, and an id in the wrong shape is refused rather than quietly stored — a wrong id loads a tag that silently does nothing, which looks exactly like working analytics until someone goes looking for the reports weeks later. The charts work whether or not any of them is switched on.
+- Counting can be switched off entirely, and clients' own websites can be left out of it separately. Daily counts are kept for as long as the control centre says and swept up by the nightly job.
+
+### Technical
+- `analyticsDays/{scope}__{date}`: one document per scope per day, added to by increments rather than read-then-written, so two pages loading at the same moment cannot lose a count between them.
+- **Whose numbers a visit lands in is decided from the address the browser actually came from, never from the beacon.** One client's site cannot be made to write into another client's figures.
+- `POST /analytics/collect` always answers 204 and never explains itself: a page should not learn from the reply whether counting is on, and a blocked beacon must never show a visitor an error.
+- Paths travel as map keys with their slashes preserved, so `/destinations/coorg` is reported as a path rather than as a mangled key.
+- The charts are hand-drawn SVG in `packages/ui`, shared by both panels. No charting library: these are a handful of shapes, and any library able to draw them would be larger than every page that uses them put together.
+- The Content-Security-Policy now admits the Google and Meta tag hosts, which it would otherwise have blocked silently.
+
 ## 0.48.1 — 2026-10-29
 
 ### Fixes

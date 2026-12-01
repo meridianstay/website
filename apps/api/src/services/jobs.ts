@@ -1,10 +1,11 @@
-import type { CronRun, Me } from '@meridian/shared'
-import { auditLogRepo, serverStateRepo } from '../repositories'
+import { addDays, todayISO, type CronRun, type Me } from '@meridian/shared'
+import { analyticsRepo, auditLogRepo, serverStateRepo } from '../repositories'
 import { bookingService } from './bookings'
 import { campaignService } from './campaigns'
 import { pushService } from './push'
 import { subscriptionService } from './subscriptions'
 import { calendarSyncService } from './calendarSync'
+import { analyticsService } from './analytics'
 import { AppError } from '../http/errors'
 
 // The work that happens on a clock rather than because someone did something. The hosting calls
@@ -17,11 +18,12 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 const JOBS: Record<string, () => Promise<{ result: Record<string, unknown>; summary: string }>> = {
   async daily() {
-    const [messages, schedule, pushed, subs] = await Promise.all([
+    const [messages, schedule, pushed, subs, swept] = await Promise.all([
       bookingService.sendDailyMessages(),
       campaignService.refreshSchedule(),
       pushService.sendDueCampaigns(),
       subscriptionService.expireLapsed(),
+      sweepAnalytics(),
     ])
     // Only what actually happened is worth reporting: a run that did nothing should say so plainly
     // rather than listing five zeroes.
@@ -33,9 +35,10 @@ const JOBS: Record<string, () => Promise<{ result: Record<string, unknown>; summ
       pushed.sent && plural(pushed.sent, 'push notification'),
       pushed.failed && `${pushed.failed} failed to send`,
       subs.expired && `${subs.expired} ${subs.expired === 1 ? 'subscription' : 'subscriptions'} ran out`,
+      swept.forgotten && `${swept.forgotten} ${swept.forgotten === 1 ? 'day' : 'days'} of visit counts forgotten`,
     ].filter(Boolean)
     return {
-      result: { ...messages, campaigns: { ...schedule, ...pushed }, subscriptions: subs },
+      result: { ...messages, campaigns: { ...schedule, ...pushed }, subscriptions: subs, analytics: swept },
       summary: parts.length ? parts.join(', ') : 'nothing was due',
     }
   },
@@ -74,4 +77,15 @@ export async function runJob(name: string, by: CronRun['by'], admin?: Me) {
     await serverStateRepo.recordJobRun(name, { ok: false, summary: message, by })
     throw err
   }
+}
+
+/**
+ * Keeps the visit counts from growing for ever: yesterday's documents are trimmed if an odd burst
+ * of paths made one large, and anything past the retention the control centre set is dropped.
+ */
+async function sweepAnalytics() {
+  const settings = await analyticsService.settings()
+  await analyticsRepo.compact(addDays(todayISO(), -1))
+  const forgotten = await analyticsRepo.forget(addDays(todayISO(), -Math.max(30, settings.retentionDays)))
+  return { forgotten }
 }

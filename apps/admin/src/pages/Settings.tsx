@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { ErrorNote, PageHeader, Panel, Spinner } from '@meridian/ui'
-import { PAYOUT_SCHEDULES, type CommissionRates, type IntegrationStatus, type PaymentSettingsView, type PayoutSettings, type PromotionSettings, type ServiceCheck, type SignInSettings, type UploadSettings } from '@meridian/shared'
+import { PAYOUT_SCHEDULES, type AnalyticsSettings, type CommissionRates, type IntegrationStatus, type PaymentSettingsView, type PayoutSettings, type PromotionSettings, type ServiceCheck, type SignInSettings, type UploadSettings } from '@meridian/shared'
 import { ApiError, adminApi } from '@meridian/shared/client'
 
 const SERVICES: [key: keyof IntegrationStatus['services'], label: string, detail: string][] = [
@@ -17,6 +17,7 @@ export function Settings() {
   const [commission, setCommission] = useState<CommissionRates | null>(null)
   const [promotions, setPromotions] = useState<PromotionSettings | null>(null)
   const [payouts, setPayouts] = useState<PayoutSettings | null>(null)
+  const [analytics, setAnalytics] = useState<AnalyticsSettings | null>(null)
   const [demoReset, setDemoReset] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -31,13 +32,14 @@ export function Settings() {
         setCommission(settings.commission)
         setPromotions(settings.promotions)
         setPayouts(settings.payouts)
+        setAnalytics(settings.analytics)
       })
       .catch((e) => setError(e.message))
   }
   useEffect(load, [])
 
   if (error && !status) return <ErrorNote message={error} onRetry={load} />
-  if (!status || !signIn || !uploads || !commission || !promotions || !payouts) return <Spinner />
+  if (!status || !signIn || !uploads || !commission || !promotions || !payouts || !analytics) return <Spinner />
 
   const modeLabel = { emulator: 'Local emulator (development)', live: 'Live Firebase project', unconfigured: 'Not connected' }[status.mode]
 
@@ -149,6 +151,60 @@ export function Settings() {
             <p className="text-xs text-slate-500">A method must also be enabled in the Firebase console (Authentication → Sign-in method) to work.</p>
           </SettingsForm>
 
+          <SettingsForm title="Analytics &amp; tracking" save={() => adminApi.saveAnalytics(analytics)}>
+            <p className="text-sm text-slate-500">
+              Our own counting is built in and needs nothing attached: it keeps no address, no name and no trail, only how
+              many. Google and Meta are optional, and go alongside it rather than instead of it.
+            </p>
+            <Toggle
+              label="Count visits ourselves"
+              detail="Off stops every beacon being accepted. The Analytics screens keep working from bookings and payments."
+              checked={analytics.enabled}
+              onChange={(enabled) => setAnalytics({ ...analytics, enabled })}
+            />
+            <Toggle
+              label="Count clients' own websites too"
+              detail="Gives each client visitor figures of their own in their portal."
+              checked={analytics.trackClientSites}
+              onChange={(trackClientSites) => setAnalytics({ ...analytics, trackClientSites })}
+            />
+
+            <TagField
+              id="ga4" label="Google Analytics 4" placeholder="G-XXXXXXXXXX"
+              detail="The measurement id from Google Analytics → Admin → Data streams."
+              value={analytics.ga4} onChange={(ga4) => setAnalytics({ ...analytics, ga4 })}
+            />
+            <TagField
+              id="meta-pixel" label="Meta pixel" placeholder="123456789012345"
+              detail="The pixel id from Meta Events Manager. Digits only."
+              value={analytics.metaPixel} onChange={(metaPixel) => setAnalytics({ ...analytics, metaPixel })}
+            />
+            <TagField
+              id="gtm" label="Google Tag Manager" placeholder="GTM-XXXXXXX"
+              detail="Optional. Run any other tag from one container without another release."
+              value={analytics.gtm} onChange={(gtm) => setAnalytics({ ...analytics, gtm })}
+            />
+            <TagField
+              id="search-console" label="Search Console verification" placeholder="Verification token"
+              detail="The token Google asks you to put in a meta tag, so you can see what people searched for."
+              value={analytics.searchConsole} onChange={(searchConsole) => setAnalytics({ ...analytics, searchConsole })}
+            />
+
+            <div>
+              <label htmlFor="retention" className="block text-sm text-slate-600">Keep daily counts for</label>
+              <select id="retention" value={analytics.retentionDays} onChange={(e) => setAnalytics({ ...analytics, retentionDays: Number(e.target.value) })}
+                className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-sm font-semibold mt-1">
+                {[90, 180, 400, 730, 1095].map((n) => <option key={n} value={n}>{n} days</option>)}
+              </select>
+              <p className="text-xs text-slate-500 mt-1">Older days are dropped by the nightly job. A year and a bit lets you compare this month with the same month last year.</p>
+            </div>
+
+            <p className="text-xs text-slate-500 pt-2">
+              A tag loads only once its id is saved here, and nothing is sent to Google or Meta before that.
+              See it all on <Link to="/analytics" className="font-semibold text-brand-700">Analytics</Link>.
+            </p>
+          </SettingsForm>
+
           <SettingsForm title="Photo uploads" save={() => adminApi.saveUploads(uploads)}>
             <label htmlFor="max-mb" className="block text-sm text-slate-600">Largest photo a host may choose</label>
             <select id="max-mb" value={uploads.maxMb} onChange={(e) => setUploads({ ...uploads, maxMb: Number(e.target.value) })}
@@ -191,6 +247,26 @@ function Toggle({ label, detail, checked, onChange }: { label: string; detail: s
         <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${checked ? 'left-[22px]' : 'left-0.5'}`} />
       </span>
     </label>
+  )
+}
+
+/** One id to paste in. Blank is always allowed: a blank id simply leaves that service out. */
+function TagField({ id, label, detail, placeholder, value, onChange }: {
+  id: string; label: string; detail: string; placeholder: string; value: string; onChange: (v: string) => void
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-semibold text-slate-800">{label}</label>
+      <input
+        id={id}
+        value={value}
+        placeholder={placeholder}
+        spellCheck={false}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full mt-1 bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-sm font-mono focus:outline-none focus:border-brand-500"
+      />
+      <p className="text-xs text-slate-500 mt-1">{detail}</p>
+    </div>
   )
 }
 

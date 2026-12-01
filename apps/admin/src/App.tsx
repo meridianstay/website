@@ -7,6 +7,7 @@ import { AdminLogin } from './pages/AdminLogin'
 
 // Only the first screen and the sign-in ship up front; every other page is downloaded the
 // moment someone opens it, so the panel starts quickly on a phone.
+const Analytics = lazy(() => import('./pages/Analytics').then((m) => ({ default: m.Analytics })))
 const Listings = lazy(() => import('./pages/Listings').then((m) => ({ default: m.Listings })))
 const Bookings = lazy(() => import('./pages/Bookings').then((m) => ({ default: m.Bookings })))
 const Users = lazy(() => import('./pages/Users').then((m) => ({ default: m.Users })))
@@ -36,6 +37,7 @@ const Invoices = lazy(() => import('./pages/Invoices').then((m) => ({ default: m
 
 const nav: NavItem[] = [
   { to: '/', label: 'Overview', icon: 'gauge-high', end: true },
+  { to: '/analytics', label: 'Analytics', icon: 'chart-line' },
 
   { group: 'Marketplace', to: '/listings', label: 'Listings', icon: 'house-circle-check' },
   { group: 'Marketplace', to: '/bookings', label: 'Bookings', icon: 'calendar-check' },
@@ -73,6 +75,7 @@ export default function App() {
               <AppShell app="admin" nav={nav}>
                 <Routes>
                   <Route index element={<Overview />} />
+                  <Route path="analytics" element={<Suspense fallback={<BrandLoader />}><Analytics /></Suspense>} />
                   <Route path="listings" element={<Suspense fallback={<BrandLoader />}><Listings /></Suspense>} />
                   <Route path="bookings" element={<Suspense fallback={<BrandLoader />}><Bookings /></Suspense>} />
                   <Route path="bookings/:code" element={<Suspense fallback={<BrandLoader />}><BookingDetail /></Suspense>} />

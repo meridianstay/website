@@ -1,4 +1,4 @@
-import { GST_STATES, isGstin, stateName, isIconName, AD_PLACEMENTS, AD_REACH, PAYOUT_SCHEDULES, PLAN_LIMITS, ABOUT_LIMITS, aboutSchema, defaultClientPlans, withAboutDefaults, type AboutItem, type AboutPage, type ContentPage, type Me, type PageSection, type SiteSettings } from '@meridian/shared'
+import { GST_STATES, isGstin, isGa4Id, isGtmId, isMetaPixelId, stateName, isIconName, AD_PLACEMENTS, AD_REACH, PAYOUT_SCHEDULES, PLAN_LIMITS, ABOUT_LIMITS, aboutSchema, defaultClientPlans, withAboutDefaults, type AboutItem, type AboutPage, type ContentPage, type Me, type PageSection, type SiteSettings } from '@meridian/shared'
 import { auditLogRepo, contentRepo } from '../repositories'
 import { AppError, notFound } from '../http/errors'
 import { checkLength, collect, isImageUrl, str } from '../http/validate'
@@ -34,6 +34,23 @@ export const contentService = {
     // The picked file's limit. The browser crops and shrinks it first, so what we receive is far smaller
     // than this and stays well under the 4.5 MB body limit our hosting allows.
     if (key === 'uploads' && !(Number(value.maxMb) >= 2 && Number(value.maxMb) <= 10)) fields.maxMb = 'Choose between 2 and 10 MB.'
+    // An id in the wrong shape loads a tag that silently does nothing, which looks exactly like
+    // working analytics until someone goes looking for the reports weeks later.
+    if (key === 'analytics') {
+      const ga4 = str(value.ga4).trim()
+      const pixel = str(value.metaPixel).trim()
+      const gtm = str(value.gtm).trim()
+      if (ga4 && !isGa4Id(ga4)) fields.ga4 = 'A GA4 measurement id looks like G-XXXXXXXXXX.'
+      if (pixel && !isMetaPixelId(pixel)) fields.metaPixel = 'A Meta pixel id is 8–20 digits, nothing else.'
+      if (gtm && !isGtmId(gtm)) fields.gtm = 'A Tag Manager container looks like GTM-XXXXXXX.'
+      if (!(Number(value.retentionDays) >= 30 && Number(value.retentionDays) <= 1095)) {
+        fields.retentionDays = 'Keep between 30 and 1095 days.'
+      }
+      value.ga4 = ga4
+      value.metaPixel = pixel
+      value.gtm = gtm
+      value.searchConsole = str(value.searchConsole).trim()
+    }
     if (key === 'promotions') {
       const plans = Array.isArray(value.plans) ? (value.plans as Record<string, unknown>[]) : []
       if (!plans.length) fields.plans = 'Write at least one plan, or switch promotions off.'

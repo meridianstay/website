@@ -14,6 +14,7 @@ import type { AdCampaign, AdPlacement, PromotionPlan, PromotionSettings } from '
 import type { Campaign, CampaignContent } from '../campaigns'
 import type { CacheReport, CronRun, ServerReport, ServerSettings, StorageUsage } from '../server'
 import type { GstSettings, HostGst, Invoice } from '../gst'
+import type { AdminAnalytics, AnalyticsReport, AnalyticsSettings, VisitBeacon } from '../analytics'
 import type { ClientSite, ClientSiteView, DnsTarget, DomainCheck } from '../clientSite'
 import type { ClientPageDesign } from '../clientPage'
 import type { ClientPlan, PlanId, Subscription, SubscriptionSettings } from '../subscription'
@@ -138,6 +139,13 @@ export const api = {
   /** Checks a coupon code against a booking total before booking. */
   checkCoupon: (code: string, total: number, kind: 'stay' | 'dayuse') =>
     request<{ code: string; discount: number; label: string; description: string }>('/bookings/coupon', { method: 'POST', json: { code, total, kind } }),
+  /**
+   * One page view, sent and forgotten. `keepalive` lets it finish after the page has gone, and a
+   * failure is swallowed: counting must never be the reason a page misbehaves.
+   */
+  countVisit: (beacon: VisitBeacon) =>
+    request<void>('/analytics/collect', { method: 'POST', json: beacon, keepalive: true }).catch(() => undefined),
+
   myBookings: () => request<{ bookings: BookingDetail[] }>('/bookings'),
 
   /** Every tax document the guest has been given, newest first, with what it was for. */
@@ -202,6 +210,9 @@ export const hostApi = {
     request<{ feed: CalendarFeed }>('/host/calendar-sync', { method: 'POST', json: value }),
   syncCalendar: (id: string) => request<{ feed: CalendarFeed }>(`/host/calendar-sync/${id}/sync`, { method: 'POST' }),
   removeCalendar: (id: string) => request<void>(`/host/calendar-sync/${id}`, { method: 'DELETE' }),
+
+  /** This client's own visits, listings, bookings and payments over the last `days`. */
+  analytics: (days = 30) => request<AnalyticsReport>(`/host/analytics${qs({ days })}`),
 
   invoices: () => request<{
     invoices: Invoice[]; registration: HostGst; raisedByPlatform: number
@@ -279,6 +290,9 @@ export const adminApi = {
   updateUser: (id: number, data: { role?: UserRole; suspended?: boolean }) => request<void>(`/admin/users/${id}`, { method: 'PATCH', json: data }),
 
   reviews: (q?: string) => request<{ reviews: AdminReview[] }>(`/admin/reviews${qs({ q })}`),
+
+  /** The marketplace's own numbers, plus every client ranked beside it, and the SEO picture. */
+  analytics: (days = 30) => request<AdminAnalytics>(`/admin/analytics${qs({ days })}`),
   hideReview: (id: number) => request<void>(`/admin/reviews/${id}/hide`, { method: 'POST' }),
   restoreReview: (id: number) => request<void>(`/admin/reviews/${id}/restore`, { method: 'POST' }),
 
@@ -290,6 +304,7 @@ export const adminApi = {
   saveAnnouncement: (value: AnnouncementSettings) => request<void>('/admin/settings/announcement', { method: 'PUT', json: value }),
   saveSignIn: (value: SignInSettings) => request<void>('/admin/settings/signIn', { method: 'PUT', json: value }),
   saveUploads: (value: UploadSettings) => request<void>('/admin/settings/uploads', { method: 'PUT', json: value }),
+  saveAnalytics: (value: AnalyticsSettings) => request<void>('/admin/settings/analytics', { method: 'PUT', json: value }),
   saveGst: (value: GstSettings) => request<void>('/admin/settings/gst', { method: 'PUT', json: value }),
   saveCommission: (value: CommissionRates) => request<void>('/admin/settings/commission', { method: 'PUT', json: value }),
   integrations: () => request<IntegrationStatus>('/admin/integrations'),

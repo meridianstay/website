@@ -1,4 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { countVisit } from '../lib/analytics'
+import { seenListings } from '../lib/useVisitCounter'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { embedUrl, formatDate, formatPrice, formatTime, HOUSE_RULES, isPlayableVideo, propertyCode, REQUEST_HOURS, type PropertyDetail, type RatingBreakdown } from '@meridian/shared'
 import { ApiError, api } from '@meridian/shared/client'
@@ -32,7 +34,12 @@ export function Property() {
     setError(null)
     api
       .property(slug)
-      .then((r) => setProperty(r.property))
+      .then((r) => {
+        setProperty(r.property)
+        // So this stay's own views can be counted against it rather than only against the path.
+        seenListings.set(slug, r.property.id)
+        countVisit(`/stays/${slug}`, r.property.id)
+      })
       .catch((e: ApiError) => setError({ status: e.status, message: e.message }))
   }, [slug])
   useEffect(load, [load])

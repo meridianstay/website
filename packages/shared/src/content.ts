@@ -8,6 +8,7 @@ import { defaultPayouts, type PayoutSettings } from './payouts'
 import { defaultServerSettings, type ServerSettings } from './server'
 import { defaultSubscriptionSettings, type SubscriptionSettings } from './subscription'
 import { defaultGstSettings, type GstSettings } from './gst'
+import { defaultAnalytics, type AnalyticsSettings } from './analytics'
 // Default website content. The API copies it into the database on first start; after that
 // the admin control center edits it. Legal pages start as drafts for a lawyer to review.
 
@@ -82,6 +83,11 @@ export interface SiteSettings {
   subscriptions: SubscriptionSettings
   /** Tax registration and rates, for the invoices guests are given. */
   gst: GstSettings
+  /**
+   * Visit counting, and the Google and Meta tags. Public on purpose: the page needs the ids to
+   * load those tags, and a measurement id is in the page source of every site that uses one.
+   */
+  analytics: AnalyticsSettings
 }
 
 export const defaultSiteSettings: SiteSettings = {
@@ -114,6 +120,7 @@ export const defaultSiteSettings: SiteSettings = {
   server: structuredClone(defaultServerSettings),
   subscriptions: structuredClone(defaultSubscriptionSettings),
   gst: structuredClone(defaultGstSettings),
+  analytics: { ...defaultAnalytics },
 }
 
 type DefaultPage = Omit<ContentPage, 'slug' | 'draft'> & { draft?: boolean }
