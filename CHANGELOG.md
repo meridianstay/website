@@ -2,6 +2,24 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.51.2 — 2026-12-05
+
+### Fixes — paying for a plan
+Four faults in the same place: what a client was given on payment was decided separately from what they were charged.
+
+- **A client could pay for the cheapest plan and be given the dearest.** The plan granted on payment was read from `planId` in the request body — the client's browser — while the money had been taken for whatever plan the order was raised for. Paying ₹999 for Single stay and sending `planId: "pro"` at confirmation granted Everything, worth ₹4,999. The plan and the price are now recorded against the order when it is raised, and the browser's `planId` is ignored entirely.
+- **A client could pay for a dearer plan and be given a cheaper one.** Where the browser sent no `planId` and the client had never subscribed before, the code fell back to a hard-coded `'single'`. Paying ₹1,999 for Multiple stays granted the ₹999 plan.
+- **The books recorded the wrong amount.** Each year was written down at today's list price for the plan granted, rather than the price actually charged. A price changed between order and payment was recorded wrongly.
+- **A retried confirmation was refused instead of answered.** The check for a payment already used sat after the check on the pending order, which the first confirmation had already cleared — so a browser retrying after a lost reply was told the order did not belong to the account, which reads to a client like a payment that failed. It is now idempotent: the same payment buys one year and says so.
+
+### Fix — changing plan mid-year
+- **Paying for a cheaper plan withdrew entitlements already paid for.** A client on Everything with ten months left who bought Single stay had their plan replaced and lost the page editor they had paid ₹4,999 for — while also paying ₹999 for the privilege. Moving up is still allowed and adds a year onto what is left; moving down is now refused at checkout, before any money is asked for, and waits until the current year ends.
+
+### Technical
+- `Subscription` gained `pendingPlanId` and `pendingAmount`, set when the order is raised and cleared when it is granted.
+- An order raised before those were recorded is not guessed at. The client is told their payment went through, that nothing further will be charged, and to send the payment id so the team can record the year by hand.
+- Seven tests cover the path, including the two cases that used to pay for one plan and deliver another.
+
 ## 0.51.1 — 2026-12-01
 
 ### Fixes

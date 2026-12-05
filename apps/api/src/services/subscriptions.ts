@@ -79,6 +79,18 @@ export const subscriptionService = {
     const cfg = await paymentsService.activeConfig()
     const current = await subscriptionsRepo.get(host.id)
 
+    // A year already paid for is not swapped for a cheaper one halfway through: the client would
+    // hand over money and lose what they already own. Moving up is allowed and adds a year on;
+    // moving down waits until the current year runs out. Checked before any money is asked for.
+    if (subscriptionActive(current)) {
+      const running = planById(settings.plans, current.planId)
+      if (running && plan.pricePerYear < running.pricePerYear) {
+        throw new AppError(400,
+          `Your ${running.name} plan is still running. Moving to ${plan.name} would cost you what you have already paid for, `
+          + 'so it waits until the current year ends — or write to us and we will sort it out.')
+      }
+    }
+
     if (!cfg) {
       // Payments switched off: the plan is given on trust, the same way bookings run in test mode.
       const term = await this.grant(host.id, plan, 'manual', 'test-mode', plan.pricePerYear)
@@ -91,7 +103,13 @@ export const subscriptionService = {
       capture: true,
       notes: { kind: 'subscription', hostId: String(host.id), planId: plan.id },
     })
-    await subscriptionsRepo.save(host.id, { pendingOrderId: order.id })
+    // The plan and the price are decided here and kept, so confirm() has no reason to ask the
+    // browser what was bought.
+    await subscriptionsRepo.save(host.id, {
+      pendingOrderId: order.id,
+      pendingPlanId: plan.id,
+      pendingAmount: plan.pricePerYear,
+    })
     return {
       testMode: false as const,
       orderId: order.id,
@@ -117,13 +135,26 @@ export const subscriptionService = {
       throw new AppError(400, 'That payment could not be verified. Nothing has been charged twice — please try again.')
     }
     const current = await subscriptionsRepo.get(host.id)
+    // Checked before the order is: a browser that sends the same result twice, because the first
+    // reply was lost, has already been given its year and should be told so rather than refused.
+    if (current.terms.some((t) => t.paymentId === paymentId)) return current
     if (current.pendingOrderId !== orderId) throw new AppError(400, 'That order does not belong to this account.')
-    if (current.terms.some((t) => t.paymentId === paymentId)) return subscriptionsRepo.get(host.id)
 
     const settings = await subscriptionSettings()
-    const planId = str(body.planId) || current.planId || 'single'
-    const plan = planOrFail(settings.plans, planId)
-    return this.grant(host.id, plan, 'razorpay', paymentId, plan.pricePerYear)
+    // An order raised before the plan was recorded against it. Rather than guess — and either
+    // under-deliver or hand over the dearest plan for the cheapest price — say plainly that the
+    // money is safe and let the team record the year by hand.
+    if (!current.pendingPlanId) {
+      throw new AppError(400,
+        'Your payment went through, but we could not tell which plan it was for. Nothing more will be charged — '
+        + 'write to us with this payment id and we will put the year on your account today.')
+    }
+    // What they are given is what the order was raised for. `body.planId` is deliberately ignored:
+    // it is the client's browser, and taking it would let someone pay for the cheapest plan and
+    // ask to be given the dearest.
+    const plan = planOrFail(settings.plans, current.pendingPlanId)
+    // And the books record what was actually charged, not today's price for that plan.
+    return this.grant(host.id, plan, 'razorpay', paymentId, current.pendingAmount ?? plan.pricePerYear)
   },
 
   /** Writes the year onto the account. A renewal adds onto what is left rather than replacing it. */
@@ -141,6 +172,8 @@ export const subscriptionService = {
       expiresAt,
       terms: [...current.terms, term],
       pendingOrderId: null,
+      pendingPlanId: null,
+      pendingAmount: null,
     })
     await auditLogRepo.record(null, 'subscription.paid', 'subscription', hostId, { plan: plan.id, amount, via })
     return next

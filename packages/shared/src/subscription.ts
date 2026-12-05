@@ -138,12 +138,20 @@ export interface Subscription {
   terms: SubscriptionTerm[]
   /** An order waiting to be paid, so a half-finished payment can be picked up again. */
   pendingOrderId: string | null
+  /**
+   * The plan that order was raised for, and the price quoted for it, both decided here when the
+   * order was made. What the client is given on payment comes from these and never from the
+   * browser: the money and the plan have to come from the same decision, or a client can pay for
+   * one plan and ask to be given another.
+   */
+  pendingPlanId: PlanId | null
+  pendingAmount: number | null
   updatedAt: string
 }
 
 export const blankSubscription = (hostId: number): Subscription => ({
   hostId, planId: null, status: 'none', startedAt: null, expiresAt: null, terms: [], pendingOrderId: null,
-  updatedAt: new Date().toISOString(),
+  pendingPlanId: null, pendingAmount: null, updatedAt: new Date().toISOString(),
 })
 
 /** Paid for and not yet run out. */
