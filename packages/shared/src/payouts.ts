@@ -74,6 +74,13 @@ export interface Payout {
   note: string
   createdAt: string
   paidAt: string | null
+  /**
+   * RazorpayX's own id for the transfer, where it was sent from the panel rather than by hand.
+   * Its presence is what says the money is with the bank and should be asked after, not resent.
+   */
+  gatewayPayoutId?: string | null
+  /** Why the bank sent it back, in their words. */
+  failureReason?: string | null
 }
 
 export interface PayoutSettings {

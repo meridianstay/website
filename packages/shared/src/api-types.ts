@@ -339,6 +339,10 @@ export interface PaymentSettingsView {
   keyId: string
   keySecretLast4: string | null
   webhookSecretSet: boolean
+  /** The RazorpayX account payouts leave from. Empty means payouts are still made by hand. */
+  payoutAccountNumber: string
+  /** Whether a payout can be sent from the panel rather than typed into a banking app. */
+  payoutsAutomatic: boolean
   mode: 'test' | 'live' | 'unset'
   webhookUrl: string
   encryptionReady: boolean

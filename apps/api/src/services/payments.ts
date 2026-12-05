@@ -88,6 +88,17 @@ export const paymentsService = {
     return { keyId: doc.keyId, keySecret: decryptSecret(doc.keySecretEnc!), webhookSecret: doc.webhookSecretEnc ? decryptSecret(doc.webhookSecretEnc) : null }
   },
 
+  /**
+   * What is needed to send money out: the same keys bookings are taken with, plus the RazorpayX
+   * account it leaves from. Null means payouts are still made by hand, which is the fallback and
+   * stays supported.
+   */
+  async payoutConfig(): Promise<(GatewayConfig & { accountNumber: string }) | null> {
+    const doc = await paymentConfigRepo.get()
+    if (!doc?.keyId || !doc.keySecretEnc || !doc.payoutAccountNumber) return null
+    return { ...this.configFrom(doc), accountNumber: doc.payoutAccountNumber }
+  },
+
   async view(publicBaseUrl: string): Promise<PaymentSettingsView> {
     const doc = await paymentConfigRepo.get()
     const keyId = doc?.keyId ?? ''
@@ -96,6 +107,8 @@ export const paymentsService = {
       keyId,
       keySecretLast4: doc?.keySecretLast4 ?? null,
       webhookSecretSet: !!doc?.webhookSecretEnc,
+      payoutAccountNumber: doc?.payoutAccountNumber ?? '',
+      payoutsAutomatic: !!(doc?.payoutAccountNumber && doc.keyId && doc.keySecretEnc),
       mode: keyId.startsWith('rzp_live_') ? 'live' : keyId.startsWith('rzp_test_') ? 'test' : 'unset',
       webhookUrl: `${publicBaseUrl}/api/payments/razorpay/webhook`,
       encryptionReady,
@@ -120,6 +133,12 @@ export const paymentsService = {
       patch.keySecretEnc = encryptSecret(keySecret)
       patch.keySecretLast4 = keySecret.slice(-4)
     }
+    const payoutAccount = str(body.payoutAccountNumber).replace(/\s+/g, '')
+    collect({
+      payoutAccountNumber: !payoutAccount || /^\d{5,20}$/.test(payoutAccount) ? null
+        : 'That is not a RazorpayX account number — it is the digits shown on your RazorpayX dashboard.',
+    })
+    patch.payoutAccountNumber = payoutAccount
     if (webhookSecret) patch.webhookSecretEnc = encryptSecret(webhookSecret)
     if (body.clearWebhookSecret === true) patch.webhookSecretEnc = null
     await paymentConfigRepo.save(patch, admin.id)

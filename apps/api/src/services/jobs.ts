@@ -6,6 +6,7 @@ import { pushService } from './push'
 import { subscriptionService } from './subscriptions'
 import { calendarSyncService } from './calendarSync'
 import { analyticsService } from './analytics'
+import { payoutService } from './payouts'
 import { AppError } from '../http/errors'
 
 // The work that happens on a clock rather than because someone did something. The hosting calls
@@ -18,12 +19,15 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 const JOBS: Record<string, () => Promise<{ result: Record<string, unknown>; summary: string }>> = {
   async daily() {
-    const [messages, schedule, pushed, subs, swept] = await Promise.all([
+    const [messages, schedule, pushed, subs, swept, payouts] = await Promise.all([
       bookingService.sendDailyMessages(),
       campaignService.refreshSchedule(),
       pushService.sendDueCampaigns(),
       subscriptionService.expireLapsed(),
       sweepAnalytics(),
+      // RazorpayX queues a transfer and settles it later, so what `send` replied is rarely the end
+      // of the story. This is what moves a payout from Processing to Paid.
+      payoutService.reconcile(),
     ])
     // Only what actually happened is worth reporting: a run that did nothing should say so plainly
     // rather than listing five zeroes.
@@ -36,9 +40,11 @@ const JOBS: Record<string, () => Promise<{ result: Record<string, unknown>; summ
       pushed.failed && `${pushed.failed} failed to send`,
       subs.expired && `${subs.expired} ${subs.expired === 1 ? 'subscription' : 'subscriptions'} ran out`,
       swept.forgotten && `${swept.forgotten} ${swept.forgotten === 1 ? 'day' : 'days'} of visit counts forgotten`,
+      payouts.paid && `${payouts.paid} ${payouts.paid === 1 ? 'payout' : 'payouts'} reached their bank`,
+      payouts.failed && `${payouts.failed} ${payouts.failed === 1 ? 'payout' : 'payouts'} came back`,
     ].filter(Boolean)
     return {
-      result: { ...messages, campaigns: { ...schedule, ...pushed }, subscriptions: subs, analytics: swept },
+      result: { ...messages, campaigns: { ...schedule, ...pushed }, subscriptions: subs, analytics: swept, payouts },
       summary: parts.length ? parts.join(', ') : 'nothing was due',
     }
   },

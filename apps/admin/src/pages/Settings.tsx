@@ -320,7 +320,7 @@ function PercentField({ id, label, detail, value, onChange }: { id: string; labe
 /** Razorpay keys. The key secret and webhook secret are write-only: the panel only shows whether they're set. */
 function PaymentsPanel() {
   const [view, setView] = useState<PaymentSettingsView | null>(null)
-  const [form, setForm] = useState({ enabled: false, keyId: '', keySecret: '', webhookSecret: '' })
+  const [form, setForm] = useState({ enabled: false, keyId: '', keySecret: '', webhookSecret: '', payoutAccountNumber: '' })
   const [error, setError] = useState<string | null>(null)
   const [fields, setFields] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<'save' | 'test' | null>(null)
@@ -328,7 +328,7 @@ function PaymentsPanel() {
 
   const apply = (v: PaymentSettingsView) => {
     setView(v)
-    setForm({ enabled: v.enabled, keyId: v.keyId, keySecret: '', webhookSecret: '' })
+    setForm({ enabled: v.enabled, keyId: v.keyId, keySecret: '', webhookSecret: '', payoutAccountNumber: v.payoutAccountNumber })
   }
   useEffect(() => {
     adminApi.payments().then(apply).catch((e) => setError(e.message))
@@ -343,7 +343,7 @@ function PaymentsPanel() {
     setFields({})
     setMessage(null)
     try {
-      apply(await adminApi.savePayments({ enabled: form.enabled, keyId: form.keyId.trim(), keySecret: form.keySecret.trim() || undefined, webhookSecret: form.webhookSecret.trim() || undefined }))
+      apply(await adminApi.savePayments({ enabled: form.enabled, keyId: form.keyId.trim(), keySecret: form.keySecret.trim() || undefined, webhookSecret: form.webhookSecret.trim() || undefined, payoutAccountNumber: form.payoutAccountNumber.trim() }))
       setMessage('Saved.')
     } catch (err) {
       setFields((err as ApiError).fields ?? {})
@@ -401,6 +401,18 @@ function PaymentsPanel() {
           <p className="text-xs text-slate-500 mt-1">
             In Razorpay → Webhooks, add <span className="font-mono break-all select-all">{view.webhookUrl}</span> with the events <span className="font-mono">payment.authorized</span>, <span className="font-mono">payment.captured</span> and <span className="font-mono">payment.failed</span>.
             This confirms bookings even if a guest closes the page right after paying.
+          </p>
+        </div>
+        <div>
+          <label htmlFor="rzpx-account" className="block text-xs font-bold uppercase text-slate-500 mb-1">RazorpayX account number (for payouts)</label>
+          <input id="rzpx-account" autoComplete="off" spellCheck={false} inputMode="numeric" value={form.payoutAccountNumber}
+            onChange={(e) => setForm({ ...form, payoutAccountNumber: e.target.value })}
+            placeholder="2323230000000000" className={input} />
+          {fields.payoutAccountNumber && <p className="text-xs text-rose-600 font-semibold mt-1">{fields.payoutAccountNumber}</p>}
+          <p className="text-xs text-slate-500 mt-1">
+            {view.payoutsAutomatic
+              ? 'Payouts can be sent from the Payouts screen. The money leaves this account by IMPS, NEFT or UPI, and the screen fills in the bank’s reference once it has one.'
+              : 'Leave this empty and payouts stay as they are — worked out here, transferred by hand, and recorded on the Payouts screen. Fill it in to send them from the panel instead.'}
           </p>
         </div>
         <p className="text-xs text-slate-500 bg-slate-50 rounded-xl p-3">

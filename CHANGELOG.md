@@ -2,6 +2,21 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.54.0 — 2026-12-05
+
+### Payouts can be sent from the panel
+Payouts were worked out here and then typed into a banking app by hand, which does not survive the first fifty clients.
+
+- **Settings → Payments** takes a RazorpayX account number. With it filled in, the Payouts screen grows a **Send now** button; leave it empty and everything works exactly as it did, as a record of transfers made by hand.
+- **The money goes where the client said**, by UPI to a UPI id, or IMPS to a bank account — NEFT above ₹2,00,000, which is where IMPS stops.
+- **A payout is never sent twice.** RazorpayX takes a transfer into a queue and settles it later, so the reply to sending one is rarely the end of the story: its id is written down, and a payout already with the bank is asked after rather than sent again.
+- **The nightly job asks the bank what became of them**, moving each to Paid with the UTR a client can trace, or to Failed with the bank's own reason. The client is told only once the money has actually left.
+- **Changing where the money should go throws the old account away.** The account held at RazorpayX points at a particular bank or UPI id; a client who moves bank gets a new one, or the next payout would quietly go to the previous account.
+
+### Technical
+- `payoutGateway.ts` mirrors the payments gateway: a real RazorpayX implementation, an interface, and a setter so tests can replace it. Sends carry an idempotency key, which is what stops a retry paying a client twice when the first reply was lost.
+- 13 tests cover sending, settling, bouncing, reuse of a client's account, a changed bank, a gateway that will not answer, and the case where nothing is set up.
+
 ## 0.53.0 — 2026-12-05
 
 ### Seasons, festivals and weekends can cost what they are worth

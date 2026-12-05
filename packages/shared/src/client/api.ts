@@ -293,6 +293,11 @@ export const adminApi = {
 
   /** The marketplace's own numbers, plus every client ranked beside it, and the SEO picture. */
   analytics: (days = 30) => request<AdminAnalytics>(`/admin/analytics${qs({ days })}`),
+
+  /** Sends a payout through RazorpayX instead of by hand. */
+  sendPayout: (id: number) => request<{ payout: Payout }>(`/admin/payouts/${id}/send`, { method: 'POST' }),
+  /** Asks the bank what became of the payouts already sent. */
+  reconcilePayouts: () => request<{ checked: number; paid: number; failed: number }>('/admin/payouts/reconcile', { method: 'POST' }),
   hideReview: (id: number) => request<void>(`/admin/reviews/${id}/hide`, { method: 'POST' }),
   restoreReview: (id: number) => request<void>(`/admin/reviews/${id}/restore`, { method: 'POST' }),
 
@@ -310,7 +315,7 @@ export const adminApi = {
   integrations: () => request<IntegrationStatus>('/admin/integrations'),
   payments: () => request<PaymentSettingsView>('/admin/payments'),
   /** Blank secrets keep the saved ones. */
-  savePayments: (value: { enabled: boolean; keyId: string; keySecret?: string; webhookSecret?: string; clearWebhookSecret?: boolean }) =>
+  savePayments: (value: { enabled: boolean; keyId: string; keySecret?: string; webhookSecret?: string; clearWebhookSecret?: boolean; payoutAccountNumber?: string }) =>
     request<PaymentSettingsView>('/admin/payments', { method: 'PUT', json: value }),
   testPayments: () => request<{ ok: boolean; mode: string }>('/admin/payments/test', { method: 'POST' }),
   demo: () => request<{ resetAllowed: boolean }>('/admin/demo'),

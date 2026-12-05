@@ -13,10 +13,13 @@ export function Payouts() {
   const [busy, setBusy] = useState<number | null>(null)
   const [paying, setPaying] = useState<{ id: number; reference: string; note: string } | null>(null)
   const [revealed, setRevealed] = useState<{ hostId: number; holder: string; accountNumber: string; ifsc: string; bankName: string } | null>(null)
+  /** Whether a payout can be sent from here, or has to be made by hand and recorded afterwards. */
+  const [automatic, setAutomatic] = useState(false)
 
   const load = useCallback(() => {
     setError(null)
     adminApi.payoutQueue().then(setQueue).catch((e) => setError(e.message))
+    adminApi.payments().then((v) => setAutomatic(v.payoutsAutomatic)).catch(() => {})
   }, [])
   useEffect(load, [load])
 
@@ -112,8 +115,23 @@ export function Payouts() {
                     </button>
                     {paying?.id !== payout.id ? (
                       <>
+                        {/* Sending it from here is only offered once RazorpayX is set up; without it
+                            the screen works exactly as it did, as a record of transfers made by hand. */}
+                        {automatic && !payout.gatewayPayoutId && (
+                          <button type="button" disabled={busy === payout.id}
+                            onClick={() => run(payout.id, () => adminApi.sendPayout(payout.id))}
+                            className="bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-xs font-bold py-2 px-4 rounded-xl">
+                            <i className="fa-solid fa-paper-plane mr-1.5" aria-hidden="true"></i>
+                            {busy === payout.id ? 'Sending…' : 'Send now'}
+                          </button>
+                        )}
+                        {payout.gatewayPayoutId && (
+                          <span className="text-xs font-bold text-slate-500">
+                            <i className="fa-solid fa-clock mr-1.5" aria-hidden="true"></i>With the bank
+                          </span>
+                        )}
                         <button type="button" onClick={() => setPaying({ id: payout.id, reference: '', note: '' })}
-                          className="bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold py-2 px-4 rounded-xl">I’ve sent it</button>
+                          className={`${automatic ? 'bg-slate-100 hover:bg-slate-200 text-slate-800' : 'bg-brand-600 hover:bg-brand-700 text-white'} text-xs font-bold py-2 px-4 rounded-xl`}>I’ve sent it</button>
                         <button type="button" onClick={() => run(payout.id, () => adminApi.markPayoutFailed(payout.id, 'The transfer did not go through.'))}
                           className="text-xs font-bold text-rose-600 hover:underline px-2">Transfer failed</button>
                       </>

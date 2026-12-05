@@ -8,6 +8,8 @@ export interface PaymentConfigDoc {
   keySecretEnc: string | null
   keySecretLast4: string | null
   webhookSecretEnc: string | null
+  /** The RazorpayX account payouts leave from. Empty until the team sets up automatic payouts. */
+  payoutAccountNumber?: string
   updatedAt: string | null
   updatedBy: number | null
 }

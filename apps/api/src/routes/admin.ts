@@ -144,6 +144,13 @@ adminRoutes.post('/admin/payouts/:id/paid', async (c) => {
   return c.json({ payout: await payoutService.markPaid(admin(c), Number(c.req.param('id')), str(b.reference), str(b.note)) })
 })
 
+/** Sends one through RazorpayX, rather than someone typing it into a banking app. */
+adminRoutes.post('/admin/payouts/:id/send', async (c) =>
+  c.json({ payout: await payoutService.send(admin(c), Number(c.req.param('id'))) }))
+
+/** Asks the bank what became of the ones already sent. */
+adminRoutes.post('/admin/payouts/reconcile', async (c) => c.json(await payoutService.reconcile()))
+
 adminRoutes.post('/admin/payouts/:id/failed', async (c) =>
   c.json({ payout: await payoutService.markFailed(admin(c), Number(c.req.param('id')), str((await body(c)).note)) }))
 

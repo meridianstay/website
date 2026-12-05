@@ -1,13 +1,16 @@
 import {
   defaultPayouts, formatPrice, isAccountNumber, isIfsc, isPan, isUpiId, payableUpTo, todayISO,
-  type BankAccount, type Me, type PayoutAccountView, type PayoutLine, type PayoutSettings, type PayoutSummary,
+  type BankAccount, type Me, type Payout, type PayoutAccountView, type PayoutLine, type PayoutSettings, type PayoutSummary,
 } from '@meridian/shared'
 import { auditLogRepo, bookingsRepo, contentRepo, payoutsRepo, usersRepo, type BookingDoc } from '../repositories'
 import { decryptSecret, encryptSecret, encryptionReady } from '../store/secrets'
+import { FieldValue } from 'firebase-admin/firestore'
 import { C, col, nowISO } from '../store/db'
 import { AppError, notFound } from '../http/errors'
 import { collect, str } from '../http/validate'
 import { notifyService } from './notify'
+import { paymentsService } from './payments'
+import { payoutGateway, type PayoutState } from './payoutGateway'
 import { siteOrigin } from '../http/origin'
 
 // Paying hosts. A booking's earnings become payable once the guest has checked out and the hold
@@ -18,6 +21,9 @@ const accountDoc = (hostId: number) => col(C.secrets).doc(`payout-${hostId}`)
 
 interface StoredAccount {
   holder: string
+  /** RazorpayX's contact and fund account for this client, made once and then kept. */
+  contactId?: string
+  fundAccountId?: string
   accountEnc?: string
   last4: string
   ifsc: string
@@ -26,6 +32,12 @@ interface StoredAccount {
   pan: string
   updatedAt: string
 }
+
+/** RazorpayX's own words for where a transfer has got to, in the ones this platform uses. */
+const statusFor = (state: PayoutState): Payout['status'] =>
+  state === 'processed' ? 'Paid'
+    : state === 'reversed' || state === 'cancelled' || state === 'failed' ? 'Failed'
+      : 'Processing'
 
 async function settings(): Promise<PayoutSettings> {
   return (await contentRepo.settings()).payouts ?? defaultPayouts
@@ -96,7 +108,23 @@ export const payoutService = {
       updatedAt: nowISO(),
     }
     if (accountNumber) patch.accountEnc = encryptSecret(accountNumber)
-    await accountDoc(host.id).set(patch, { merge: true })
+
+    // The fund account at RazorpayX points at the old bank or UPI id. Changing where the money
+    // should go has to throw it away, or the next payout quietly goes to the previous account.
+    const movedBank = !!accountNumber && accountNumber.slice(-4) !== saved?.last4
+    const movedUpi = upiId !== (saved?.upiId ?? '')
+    const movedIfsc = ifsc !== (saved?.ifsc ?? '')
+    if (saved?.fundAccountId && (movedBank || movedUpi || movedIfsc)) {
+      patch.fundAccountId = undefined
+      patch.contactId = saved.contactId
+    }
+    await accountDoc(host.id).set(
+      // `undefined` is dropped by a merging write, so the stale id is deleted rather than kept.
+      patch.fundAccountId === undefined && saved?.fundAccountId
+        ? { ...patch, fundAccountId: FieldValue.delete() as unknown as string }
+        : patch,
+      { merge: true },
+    )
     return this.view(host.id)
   },
 
@@ -183,6 +211,118 @@ export const payoutService = {
     })
     await auditLogRepo.record(admin, 'payout.create', 'payout', payout.id, { hostId, net: summary.due })
     return payout
+  },
+
+  /**
+   * Sends a payout through RazorpayX rather than having someone type it into a banking app.
+   *
+   * The contact and fund account are made on the first payout to a client and kept, so the second
+   * is a single call. A payout already sent is never sent again: it is asked after instead, which
+   * is the whole reason the gateway's id is written down.
+   */
+  async send(admin: Me, id: number) {
+    const payout = await payoutsRepo.find(id)
+    if (!payout) throw notFound('payout')
+    if (payout.status === 'Paid') throw new AppError(400, 'This payout has already been paid.')
+    if (payout.gatewayPayoutId) throw new AppError(400, 'This payout is already with the bank. Check its status rather than sending it again.')
+
+    const cfg = await paymentsService.payoutConfig()
+    if (!cfg) {
+      throw new AppError(400, 'Automatic payouts are not set up. Add your RazorpayX account number in Settings → Payments, or make this transfer by hand and record it here.')
+    }
+
+    const [host, account] = await Promise.all([usersRepo.findById(payout.hostId), accountDoc(payout.hostId).get()])
+    if (!host) throw notFound('host')
+    const a = account.exists ? (account.data() as StoredAccount) : null
+    if (!a) throw new AppError(400, `${payout.hostName} has no bank or UPI details saved.`)
+
+    // Made once per client. A client who later changes their bank gets a new fund account, which
+    // is why the saved one is cleared whenever their details change.
+    let fundAccountId = a.fundAccountId
+    if (!fundAccountId) {
+      const opened = await payoutGateway().openAccount(cfg, {
+        kind: payout.method,
+        holder: a.holder,
+        accountNumber: a.accountEnc ? decryptSecret(a.accountEnc) : undefined,
+        ifsc: a.ifsc,
+        upiId: a.upiId,
+        email: host.email,
+        phone: host.phone,
+        reference: `host-${payout.hostId}`,
+      })
+      fundAccountId = opened.fundAccountId
+      await accountDoc(payout.hostId).set({ contactId: opened.contactId, fundAccountId }, { merge: true })
+    }
+
+    const sent = await payoutGateway().send(cfg, {
+      fundAccountId,
+      amountMinor: Math.round(payout.net * 100),
+      // UPI has a per-transfer ceiling; a bank transfer above ₹2,00,000 goes by NEFT rather than IMPS.
+      mode: payout.method === 'upi' ? 'UPI' : payout.net > 200000 ? 'NEFT' : 'IMPS',
+      reference: `payout-${payout.id}`,
+      narration: 'BookYourGetaway payout',
+    })
+
+    await payoutsRepo.update(id, {
+      gatewayPayoutId: sent.id,
+      reference: sent.utr ?? '',
+      status: statusFor(sent.status),
+      failureReason: sent.failure_reason ?? null,
+      ...(statusFor(sent.status) === 'Paid' ? { paidAt: nowISO() } : {}),
+    })
+    await auditLogRepo.record(admin, 'payout.sent', 'payout', id, { net: payout.net, gatewayPayoutId: sent.id })
+
+    const after = (await payoutsRepo.find(id))!
+    if (after.status === 'Paid') await this.tellHost(after)
+    return after
+  },
+
+  /**
+   * Asks the bank what became of the payouts already sent, and moves them on. Run from the daily
+   * job and by the Payouts screen, because RazorpayX takes a transfer in a queue and settles it
+   * later — the reply to `send` is rarely the end of the story.
+   */
+  async reconcile() {
+    const cfg = await paymentsService.payoutConfig()
+    if (!cfg) return { checked: 0, paid: 0, failed: 0 }
+    const waiting = (await payoutsRepo.list({ status: 'Processing' })).filter((p) => p.gatewayPayoutId)
+
+    let paid = 0
+    let failed = 0
+    for (const p of waiting) {
+      try {
+        const now = await payoutGateway().fetch(cfg, p.gatewayPayoutId!)
+        const status = statusFor(now.status)
+        if (status === p.status) continue
+        await payoutsRepo.update(p.id, {
+          status,
+          reference: now.utr ?? p.reference,
+          failureReason: now.failure_reason ?? null,
+          ...(status === 'Paid' ? { paidAt: nowISO() } : {}),
+        })
+        if (status === 'Paid') {
+          paid += 1
+          await this.tellHost((await payoutsRepo.find(p.id))!)
+        }
+        if (status === 'Failed') failed += 1
+      } catch {
+        // One payout the gateway will not answer about must not stop the rest being asked after.
+      }
+    }
+    return { checked: waiting.length, paid, failed }
+  },
+
+  /** The message a client gets once the money has actually left. */
+  async tellHost(payout: Payout) {
+    const host = await usersRepo.findById(payout.hostId)
+    if (!host) return
+    await notifyService.send('payout.sent', { name: host.name, email: host.email, phone: host.phone }, {
+      total: formatPrice(payout.net),
+      dates: `${payout.periodStart} – ${payout.periodEnd}`,
+      reference: payout.reference || 'with the bank',
+      account: payout.account,
+      link: `${siteOrigin()}/host/payouts`,
+    })
   },
 
   /** Records that the money actually left, with the bank's reference so a host can trace it. */
