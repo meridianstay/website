@@ -2,6 +2,23 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.55.0 — 2026-12-05
+
+### Messages on WhatsApp
+Booking confirmations went by email and SMS. In this market WhatsApp is read and email often is not.
+
+- **Settings → Notifications → WhatsApp** takes Meta's Cloud API: the phone number id, a permanent access token and the language your templates are registered under. Leave it off and nothing changes.
+- **Each message can be switched on for WhatsApp separately**, alongside Email and SMS, and names the Meta-approved template it should send plus which values fill that template's `{{1}}`, `{{2}}` and so on — written with the same words the email and SMS wording already uses.
+- **WhatsApp will not carry a message a business writes itself**, so a name Meta would reject is caught when it is saved, and switching the channel on without naming a template is refused rather than silently sending nothing.
+- **Send a test to yourself** using Meta's own `hello_world` sample, which every account has from the day it is created — so the setup can be checked before any template of your own has been approved.
+- Every WhatsApp message is written to the same log as email and SMS, with the number covered bar its last four digits.
+
+### Fixes
+- **A saved message written before a channel existed read that channel's settings as undefined.** Templates were merged a whole one at a time over the defaults, so one stored by an older release lost any field added since. Each template is now merged over its own default, which is how the WhatsApp fields appear on a site that has already saved its wording.
+
+### Technical
+- Only Meta's Cloud API is wired up. A reseller — Gupshup, AiSensy, Twilio — would slot in beside it the way the two SMS gateways do; one integration done properly beats two half-done.
+
 ## 0.54.0 — 2026-12-05
 
 ### Payouts can be sent from the panel

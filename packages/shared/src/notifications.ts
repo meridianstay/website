@@ -58,10 +58,27 @@ export interface MessageTemplate {
   body: string
   /** Kept short: one SMS is 160 characters, and Indian senders pay per part. */
   smsText: string
+  whatsapp: boolean
+  /**
+   * WhatsApp will not carry a message a business writes itself: it has to be one of the templates
+   * Meta has approved, named here exactly as it is registered — `booking_confirmed`, not a subject
+   * line. Leave it empty and this event is not sent on WhatsApp however the switch is set.
+   */
+  whatsappTemplate: string
+  /**
+   * Which values fill the template's {{1}}, {{2}} and so on, in that order: `code, property, dates`.
+   * They are the same tokens the email and SMS wording uses.
+   */
+  whatsappParams: string
 }
 
 export type EmailProvider = 'none' | 'smtp'
 export type SmsProvider = 'none' | 'msg91' | 'twilio'
+/**
+ * Meta's own Cloud API. A reseller (Gupshup, AiSensy, Twilio) would slot in beside it the way the
+ * SMS gateways do, but only one is wired up rather than two half-wired.
+ */
+export type WhatsAppProvider = 'none' | 'meta'
 
 export interface NotificationSettings {
   /** The name and address messages come from. */
@@ -73,11 +90,18 @@ export interface NotificationSettings {
   sms: SmsProvider
   /** The six-character sender id Indian SMS gateways require, e.g. MERIDN. */
   smsSenderId: string
+  whatsapp: WhatsAppProvider
+  /** The sending number's id in Meta's console. Not the number itself. */
+  whatsappPhoneId: string
+  /** The language approved templates are registered under, e.g. `en` or `en_US`. */
+  whatsappLanguage: string
   templates: Record<NotificationEvent, MessageTemplate>
 }
 
-const template = (subject: string, body: string, smsText: string, sms = false): MessageTemplate =>
-  ({ enabled: true, email: true, sms, subject, body, smsText })
+const template = (subject: string, body: string, smsText: string, sms = false, whatsappTemplate = '', whatsappParams = ''): MessageTemplate =>
+  // WhatsApp starts off: it cannot send anything until Meta has approved a template, and a switch
+  // that is on but cannot send is worse than one that is plainly off.
+  ({ enabled: true, email: true, sms, subject, body, smsText, whatsapp: false, whatsappTemplate, whatsappParams })
 
 export const defaultNotifications: NotificationSettings = {
   fromName: 'BookYourGetaway',
@@ -86,6 +110,9 @@ export const defaultNotifications: NotificationSettings = {
   email: 'none',
   sms: 'none',
   smsSenderId: '',
+  whatsapp: 'none',
+  whatsappPhoneId: '',
+  whatsappLanguage: 'en',
   templates: {
     'booking.confirmed': template(
       'Your stay at {property} is confirmed ({code})',
@@ -167,11 +194,14 @@ export const defaultNotifications: NotificationSettings = {
 export function withNotificationDefaults(saved: Partial<NotificationSettings> | null | undefined): NotificationSettings {
   const base = structuredClone(defaultNotifications)
   if (!saved) return base
-  return {
-    ...base,
-    ...saved,
-    templates: { ...base.templates, ...(saved.templates ?? {}) },
+  const templates = { ...base.templates }
+  // Each template is merged over its default rather than replacing it: one saved before a channel
+  // existed would otherwise read that channel's settings as undefined, which is the same as off.
+  for (const [event, saved_] of Object.entries(saved.templates ?? {})) {
+    const key = event as NotificationEvent
+    if (templates[key]) templates[key] = { ...templates[key], ...saved_ }
   }
+  return { ...base, ...saved, templates }
 }
 
 /** Fills {tokens}. Anything missing is removed rather than left showing braces. */
@@ -188,7 +218,7 @@ export function fillTemplate(text: string, values: Record<string, string | numbe
 }
 
 /** How a message went out, for the log in the control centre. */
-export type DeliveryChannel = 'email' | 'sms'
+export type DeliveryChannel = 'email' | 'sms' | 'whatsapp'
 export type DeliveryStatus = 'sent' | 'failed' | 'skipped'
 
 export interface NotificationLogEntry {

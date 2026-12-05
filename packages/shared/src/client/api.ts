@@ -28,7 +28,7 @@ import type { BottomNavSettings, BrandingSettings, FooterSettings, HeaderSetting
 import type { ThemeSettings } from '../theme'
 import type { LanguageSettings } from '../i18n'
 import type { TranslationBook } from '../contentText'
-import type { EventDefinition, NotificationLogEntry, NotificationSettings } from '../notifications'
+import type { DeliveryChannel, EventDefinition, NotificationLogEntry, NotificationSettings } from '../notifications'
 import type { BankAccount, Payout, PayoutAccountView, PayoutSettings, PayoutSummary } from '../payouts'
 
 /** The control centre's payout screen: who is owed what, and every payout so far. */
@@ -48,6 +48,7 @@ export interface NotificationsView extends NotificationSettings {
   smtpSecure: boolean
   smtpPassSet: boolean
   smsKeySet: boolean
+  whatsappTokenSet: boolean
   events: EventDefinition[]
 }
 import { request } from './http'
@@ -348,9 +349,9 @@ export const adminApi = {
   notifications: () => request<NotificationsView>('/admin/notifications'),
   saveNotifications: (value: NotificationSettings) => request<{ notifications: NotificationSettings }>('/admin/notifications', { method: 'PUT', json: value }),
   /** Blank secrets keep the saved ones. */
-  saveMailCredentials: (value: { smtpHost: string; smtpPort: number; smtpUser: string; smtpPass?: string; smtpSecure: boolean; smsKey?: string; smsSecret?: string }) =>
+  saveMailCredentials: (value: { smtpHost: string; smtpPort: number; smtpUser: string; smtpPass?: string; smtpSecure: boolean; smsKey?: string; smsSecret?: string; whatsappToken?: string }) =>
     request<NotificationsView>('/admin/notifications/credentials', { method: 'PUT', json: value }),
-  testNotification: (channel: 'email' | 'sms') => request<{ sentTo: string }>('/admin/notifications/test', { method: 'POST', json: { channel } }),
+  testNotification: (channel: DeliveryChannel) => request<{ sentTo: string }>('/admin/notifications/test', { method: 'POST', json: { channel } }),
   notificationLog: (filter: { event?: string; status?: string } = {}) =>
     request<{ entries: NotificationLogEntry[] }>(`/admin/notifications/log${qs(filter)}`),
   saveBottomNav: (value: BottomNavSettings) => request<{ bottomNav: BottomNavSettings }>('/admin/bottom-nav', { method: 'PUT', json: value }),

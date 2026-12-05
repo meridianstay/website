@@ -197,5 +197,55 @@ export async function sendSms(cfg: SmsConfig, to: string, text: string): Promise
   if (!res.ok) throw new AppError(502, `Twilio refused the message: ${(await res.text()).slice(0, 200)}`)
 }
 
+export interface WhatsAppConfig {
+  provider: 'meta'
+  /** The sending number's id in Meta's console, not the number itself. */
+  phoneId: string
+  /** A permanent access token for the WhatsApp app. */
+  token: string
+  /** The language the approved templates are registered under. */
+  language: string
+}
+
+/**
+ * Sends one approved template on WhatsApp.
+ *
+ * WhatsApp will not carry a message a business writes itself. Everything that leaves here is a
+ * template Meta has already approved, named by its registered name, with the values that fill its
+ * {{1}}, {{2}} and so on passed in order. A template that has not been approved, or whose number
+ * of values does not match, is refused by Meta rather than delivered half-written.
+ */
+export async function sendWhatsApp(cfg: WhatsAppConfig, to: string, templateName: string, params: string[]): Promise<void> {
+  const number = indianMobile(to)
+  if (!number) throw new AppError(400, `${to} doesn’t look like an Indian mobile number.`)
+  if (!templateName) throw new AppError(400, 'No approved WhatsApp template is named for this message.')
+
+  const res = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(cfg.phoneId)}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: `91${number}`,
+      type: 'template',
+      template: {
+        name: templateName,
+        language: { code: cfg.language || 'en' },
+        // Meta rejects an empty components array, so it goes only when there is something in it.
+        ...(params.length
+          ? { components: [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text })) }] }
+          : {}),
+      },
+    }),
+  }).catch(() => {
+    throw new AppError(502, 'Couldn’t reach WhatsApp. The message has not been sent.')
+  })
+
+  const body = (await res.json().catch(() => ({}))) as { error?: { message?: string; error_data?: { details?: string } } }
+  if (!res.ok) {
+    const why = body.error?.error_data?.details ?? body.error?.message ?? `request failed (${res.status})`
+    throw new AppError(502, `WhatsApp refused the message: ${why}`)
+  }
+}
+
 /** Used by the webhook check, kept here so the crypto import has one home. */
 export const signBody = (secret: string, body: string) => createHmac('sha256', secret).update(body).digest('hex')
