@@ -9,6 +9,7 @@ import { bookingRoutes, paymentRoutes } from './routes/bookings'
 import { wishlistRoutes } from './routes/wishlist'
 import { accountRoutes } from './routes/account'
 import { analyticsRoutes } from './routes/analytics'
+import { previewRoutes } from './routes/preview'
 import { contactRoutes } from './routes/contact'
 import { hostRoutes } from './routes/host'
 import { adminRoutes } from './routes/admin'
@@ -40,6 +41,7 @@ app.route('/', paymentRoutes)
 app.route('/', wishlistRoutes)
 app.route('/', accountRoutes)
 app.route('/', analyticsRoutes)
+app.route('/', previewRoutes)
 app.route('/', contactRoutes)
 app.route('/', hostRoutes)
 app.route('/', adminRoutes)

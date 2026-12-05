@@ -2,6 +2,14 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.52.0 — 2026-12-05
+
+### A link to a stay finally looks like that stay
+- **Pasting a stay into WhatsApp showed the same generic card as every other page.** The apps are single-page: the HTML they are served from carries one set of tags, and the chat and social crawlers do not run JavaScript, so they never saw the ones the page writes for itself. They are now served a small document written on the server with that page's own title, photograph and words — the stay's name and town, what a night costs, how many it sleeps and its rating.
+- Destination pages and published content pages get their own cards too, and a client's own website is described by their business name rather than ours.
+- Only crawlers are diverted — WhatsApp, Instagram, Facebook, X, Slack, Telegram, Discord, Pinterest, Reddit and the search engines. Everyone else is served the app exactly as before.
+- A stay that is not live is never described to a crawler, a stay's own words cannot break out of a tag, and a long description is trimmed on a word boundary to something a chat will show whole. A preview that fails for any reason falls back to the site's own card rather than a broken link.
+
 ## 0.51.2 — 2026-12-05
 
 ### Fixes — paying for a plan

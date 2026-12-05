@@ -61,6 +61,18 @@ const immutable = { 'Cache-Control': 'public, max-age=31536000, immutable' }
  * enforced once the reports are quiet. To enforce it, rename the header to
  * `Content-Security-Policy`; to see what it would block, read the browser console on each app.
  */
+/**
+ * The crawlers that read a pasted link to build its card. They do not run JavaScript, which is why
+ * they need their own answer. Googlebot is included because a server-rendered title and photograph
+ * are read sooner and more reliably than ones written by the page after it loads.
+ */
+const CRAWLERS = [
+  'facebookexternalhit', 'facebookcatalog', 'whatsapp', 'instagram', 'twitterbot', 'slackbot',
+  'linkedinbot', 'telegrambot', 'discordbot', 'pinterest', 'redditbot', 'skypeuripreview',
+  'embedly', 'quora link preview', 'nuzzel', 'vkshare', 'bitlybot', 'flipboard', 'tumblr',
+  'applebot', 'googlebot', 'bingbot', 'duckduckbot', 'yandexbot', 'baiduspider',
+]
+
 const csp = [
   "default-src 'self'",
   // Razorpay Checkout; Google's reCAPTCHA, which phone sign-in uses; the Google and Meta tags,
@@ -102,6 +114,18 @@ writeFileSync(`${out}/config.json`, JSON.stringify({
     { src: '^/.*$', headers: security, continue: true },
     { src: '^/api(?:/.*)?$', dest: '/api' },
     { src: '^/(sitemap\\.xml|robots\\.txt)$', dest: '/api' },
+    /*
+     * Link previews. The apps are single-page: the HTML they are served from carries one set of
+     * tags, so every stay pasted into WhatsApp showed the same generic card. Google runs the page
+     * and sees the right ones; the chat and social crawlers never do, so they are sent to the API
+     * to be given a small document with that page's own title, words and photograph. Only these
+     * user agents are diverted — a person is served the app exactly as before.
+     */
+    {
+      src: '^/((?:stays|destinations)/.*|[a-z0-9-]+/?|)$',
+      has: [{ type: 'header', key: 'user-agent', value: `(?i).*(?:${CRAWLERS.join('|')}).*` }],
+      dest: '/api/preview/$1',
+    },
     { src: '^/(?:admin/|host/|account/)?assets/.+$', headers: immutable, continue: true },
     { src: '^/(admin|host|account)$', status: 308, headers: { Location: '/$1/' } },
     { handle: 'filesystem' },
