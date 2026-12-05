@@ -1,4 +1,4 @@
-import { daysBetween, defaultDayUse, embedUrl, slugBase, defaultHouseRules, HOUSE_RULES, isISODate, isTime, minutesOf, todayISO, type HouseRules, type ListingInput, type Me, type PropertyType } from '@meridian/shared'
+import { daysBetween, defaultDayUse, embedUrl, slugBase, defaultHouseRules, HOUSE_RULES, isISODate, isTime, minutesOf, RATE_PERIOD_LIMIT, todayISO, type HouseRules, type ListingInput, type Me, type PropertyType, type RatePeriod } from '@meridian/shared'
 import { availabilityRepo, BlockConflictError, bookingsRepo, propertiesRepo, usersRepo } from '../repositories'
 import { AppError, notFound } from '../http/errors'
 import { checkLength, collect, str } from '../http/validate'
@@ -32,6 +32,40 @@ function parseDayUse(v: unknown): ListingInput['dayUse'] {
   }
 }
 
+/**
+ * Seasons, festivals and weekend rates. Kept in the order the owner wrote them, because a night
+ * takes the last period that covers it — that is how a narrow period written later, such as Diwali,
+ * is meant to beat the broad winter season written above it.
+ */
+function parseRatePeriods(raw: unknown): RatePeriod[] {
+  if (!Array.isArray(raw)) return []
+  return raw.slice(0, RATE_PERIOD_LIMIT).map((row, i) => {
+    const r = (row ?? {}) as Record<string, unknown>
+    const days = Array.isArray(r.days) ? r.days.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : []
+    return {
+      id: str(r.id) || `rate-${i + 1}`,
+      label: str(r.label).slice(0, 60),
+      from: str(r.from),
+      to: str(r.to),
+      pricePerNight: Number(r.pricePerNight),
+      days: [...new Set(days)].sort(),
+    }
+  })
+}
+
+/** What is wrong with the owner's seasonal rates, in one sentence, or nothing. */
+function ratePeriodProblem(periods: RatePeriod[]): string | null {
+  if (periods.length > RATE_PERIOD_LIMIT) return `Keep it to ${RATE_PERIOD_LIMIT} seasons.`
+  for (const p of periods) {
+    if (!p.label) return 'Give every season a name, so you can tell them apart later.'
+    if (!isISODate(p.from) || !isISODate(p.to)) return `Check the dates on “${p.label}”.`
+    if (p.to < p.from) return `“${p.label}” ends before it starts.`
+    if (!Number.isFinite(p.pricePerNight) || p.pricePerNight <= 0) return `Give “${p.label}” a nightly price.`
+    if (p.pricePerNight > 10_00_000) return `“${p.label}” looks far too expensive — check the figure.`
+  }
+  return null
+}
+
 /** Cleans and validates a listing from the request body. */
 export function parseListing(body: Record<string, unknown>): ListingInput {
   const input: ListingInput = {
@@ -45,6 +79,7 @@ export function parseListing(body: Record<string, unknown>): ListingInput {
     checkInTime: str(body.checkInTime) || '14:00', checkOutTime: str(body.checkOutTime) || '11:00',
     houseRules: parseRules(body.houseRules), securityDeposit: Number(body.securityDeposit ?? 0), address: str(body.address),
     overnight: body.overnight !== false, discountPct: Number(body.discountPct ?? 0), videoUrl: str(body.videoUrl),
+    ratePeriods: parseRatePeriods(body.ratePeriods),
     dayUse: parseDayUse(body.dayUse),
   }
   const whole = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max
@@ -69,6 +104,7 @@ export function parseListing(body: Record<string, unknown>): ListingInput {
     securityDeposit: Number.isFinite(input.securityDeposit) && input.securityDeposit >= 0 && input.securityDeposit <= 500000 ? null : 'Enter a deposit between ₹0 and ₹5,00,000.',
     address: input.address.length > 300 ? 'Keep the address under 300 characters.' : null,
     discountPct: Number.isFinite(input.discountPct) && input.discountPct >= 0 && input.discountPct <= 70 ? null : 'A discount can be 0 to 70%.',
+    ratePeriods: ratePeriodProblem(input.ratePeriods),
     videoUrl: !input.videoUrl || embedUrl(input.videoUrl) ? null : 'Paste a YouTube or Vimeo link. Put the video on the BookYourGetaway YouTube channel first, then copy its link here.',
     houseRulesNotes: input.houseRules.notes.length > 1000 ? 'Keep the extra rules under 1,000 characters.' : null,
     quietAfter: !input.houseRules.quietAfter || isTime(input.houseRules.quietAfter) ? null : 'Choose a time for quiet hours, or leave it empty.',

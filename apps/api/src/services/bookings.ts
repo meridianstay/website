@@ -198,7 +198,7 @@ export const bookingService = {
         guests: guests > property.maxGuests ? `This stay fits up to ${property.maxGuests} guests.` : null,
       })
       // The browser shows a preview; the price charged is always recalculated here.
-      const q = quoteStay(discountedPrice(property.pricePerNightMinor / 100, property.discountPct), checkIn, checkOut, guests)
+      const q = quoteStay(discountedPrice(property.pricePerNightMinor / 100, property.discountPct), checkIn, checkOut, guests, property.ratePeriods ?? [])
       slot = {
         checkOut, nights: q.nights, startTime: null, endTime: null, hours: null, pricePerNightMinor: Math.round(q.pricePerNight * 100),
         baseMinor: Math.round(q.baseAmount * 100), extraMinor: Math.round(q.extraGuestAmount * 100), totalMinor: Math.round(q.total * 100),

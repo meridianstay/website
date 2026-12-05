@@ -68,7 +68,7 @@ export function Checkout() {
         const q = quoteDayUse(day!, choice.hours)
         return { nights: 0, pricePerNight: q.basePrice, baseAmount: q.basePrice, extraGuests: 0, extraGuestAmount: q.extraAmount, serviceFee: 0, total: q.total, kind: 'dayuse' as const, hours: choice.hours }
       })()
-    : quoteStay(property.priceNow, checkIn, checkOut, guests)
+    : quoteStay(property.priceNow, checkIn, checkOut, guests, property.ratePeriods ?? [])
   const endTime = isDay ? `${String(Math.floor((minutesOf(choice.startTime) + choice.hours * 60) / 60)).padStart(2, '0')}:${String((minutesOf(choice.startTime) + choice.hours * 60) % 60).padStart(2, '0')}` : ''
   const changeLink = `${backToStay}?${bookingQuery(choice)}`
   const instant = property.management === 'managed'

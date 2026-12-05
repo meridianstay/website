@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ErrorNote, PageHeader, PhotoUpload, Spinner, useT } from '@meridian/ui'
-import { commissionMinor, commissionPct, defaultCommission, PHOTO_RULE, defaultDayUse, defaultHouseRules, discountedPrice, embedUrl, formatPrice, formatTime, HOUSE_RULES, quoteDayUse, quoteStay, addDays, todayISO, type Amenity, type DayUseSettings, type HouseRules, type Management, type PropertyType } from '@meridian/shared'
+import { commissionMinor, commissionPct, defaultCommission, PHOTO_RULE, defaultDayUse, defaultHouseRules, discountedPrice, embedUrl, formatPrice, formatTime, HOUSE_RULES, quoteDayUse, quoteStay, addDays, todayISO, type Amenity, type DayUseSettings, type HouseRules, type Management, type PropertyType, type RatePeriod } from '@meridian/shared'
 import { ApiError, api, hostApi, type ListingInput } from '@meridian/shared/client'
 
 const LocationPicker = lazy(() => import('../components/LocationPicker'))
@@ -24,13 +24,16 @@ const fieldStep: Record<string, number> = {
   price: 5, overnight: 5, discountPct: 5, dayUsePrice: 5, dayUseExtra: 5, dayUseBlock: 5, dayUseHours: 5,
 }
 
+/** Sunday first, the way a date picker lays a week out. */
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
 type Draft = Omit<ListingInput, 'type' | 'lat' | 'lng'> & { type: PropertyType | null; lat: number | null; lng: number | null; photoText: string }
 
 const emptyDraft: Draft = {
   type: null, title: '', description: '', city: '', region: '', country: 'India', price: 3000, beds: 1, baths: 1, maxGuests: 2,
   lat: null, lng: null, coverImage: '', photos: [], photoText: '', amenities: [],
   areaSqft: null, gatheringCapacity: null, checkInTime: '14:00', checkOutTime: '11:00', houseRules: { ...defaultHouseRules },
-  securityDeposit: 0, address: '', overnight: true, dayUse: { ...defaultDayUse }, discountPct: 0, videoUrl: '',
+  securityDeposit: 0, address: '', overnight: true, dayUse: { ...defaultDayUse }, discountPct: 0, videoUrl: '', ratePeriods: [],
 }
 
 const inputClass = 'w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-sm focus:outline-none focus:border-brand-500'
@@ -68,6 +71,16 @@ export function ListingEditor() {
   if (!draft) return <Spinner />
 
   const update = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => d && { ...d, [key]: value })
+
+  /** Edits one season in place, keeping the order: a night takes the last one that covers it. */
+  const updatePeriod = (index: number, patch: Partial<RatePeriod>) =>
+    update('ratePeriods', draft!.ratePeriods.map((p, i) => (i === index ? { ...p, ...patch } : p)))
+
+  const addPeriod = () =>
+    update('ratePeriods', [...draft!.ratePeriods, {
+      id: `rate-${Date.now()}`, label: '', from: todayISO(), to: addDays(todayISO(), 7),
+      pricePerNight: draft!.price, days: [],
+    }])
   const photos = draft.photoText.split('\n').map((s) => s.trim()).filter(Boolean)
 
   const stepValid = [
@@ -385,6 +398,70 @@ export function ListingEditor() {
                   </p>
                 </>
               )}
+            </section>
+            <section className={`rounded-2xl border-2 p-4 space-y-3 ${draft.ratePeriods.length ? 'border-brand-300' : 'border-slate-200'}`}>
+              <p className="font-bold text-slate-900"><i className="fa-solid fa-calendar-days text-brand-500 mr-2" aria-hidden="true"></i>Seasons and weekends (optional)</p>
+              <p className="text-xs text-slate-500">
+                Nights that cost something other than your everyday price — Diwali, the season, every Friday and Saturday.
+                A night takes the price of the <span className="font-semibold">last</span> season below that covers it, so put a
+                narrow one like Diwali underneath a broad one like winter.
+              </p>
+
+              {draft.ratePeriods.length > 0 && (
+                <ul className="space-y-3">
+                  {draft.ratePeriods.map((period, i) => (
+                    <li key={period.id} className="rounded-xl border border-slate-200 p-3 space-y-2.5">
+                      <div className="flex items-center gap-2">
+                        <input
+                          aria-label={`Name of season ${i + 1}`} placeholder="Diwali, Peak season, Weekends…"
+                          className={`${inputClass} flex-1`} value={period.label}
+                          onChange={(e) => updatePeriod(i, { label: e.target.value })}
+                        />
+                        <button type="button" onClick={() => update('ratePeriods', draft.ratePeriods.filter((_, j) => j !== i))}
+                          className="shrink-0 text-xs font-bold text-rose-600 hover:underline px-2 py-2" aria-label={`Remove ${period.label || `season ${i + 1}`}`}>
+                          Remove
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <label className="text-xs font-bold uppercase text-slate-500">
+                          From
+                          <input type="date" className={`${inputClass} mt-1`} value={period.from} onChange={(e) => updatePeriod(i, { from: e.target.value })} />
+                        </label>
+                        <label className="text-xs font-bold uppercase text-slate-500">
+                          To
+                          <input type="date" className={`${inputClass} mt-1`} value={period.to} onChange={(e) => updatePeriod(i, { to: e.target.value })} />
+                        </label>
+                        <label className="text-xs font-bold uppercase text-slate-500">
+                          Per night
+                          <input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={period.pricePerNight}
+                            onChange={(e) => updatePeriod(i, { pricePerNight: Number(e.target.value) })} />
+                        </label>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs text-slate-500 mr-1">Nights:</span>
+                        {WEEKDAYS.map((name, day) => {
+                          const on = period.days.includes(day)
+                          return (
+                            <button key={day} type="button" aria-pressed={on}
+                              onClick={() => updatePeriod(i, { days: on ? period.days.filter((d) => d !== day) : [...period.days, day].sort() })}
+                              className={`text-[11px] font-bold px-2 py-1 rounded-lg border transition ${
+                                on ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                              }`}>
+                              {name}
+                            </button>
+                          )
+                        })}
+                        <span className="text-[11px] text-slate-400 ml-1">{period.days.length ? '' : 'every night'}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <button type="button" onClick={addPeriod} className="text-xs font-bold text-brand-700 hover:underline">
+                <i className="fa-solid fa-plus mr-1.5" aria-hidden="true"></i>Add a season
+              </button>
+              {fields.ratePeriods && <p className="text-xs text-rose-600 font-semibold">{fields.ratePeriods}</p>}
             </section>
             <section className={`rounded-2xl border-2 p-4 space-y-3 ${draft.discountPct > 0 ? 'border-rose-300' : 'border-slate-200'}`}>
               <p className="font-bold text-slate-900"><i className="fa-solid fa-tag text-rose-500 mr-2" aria-hidden="true"></i>Discount (optional)</p>

@@ -88,7 +88,8 @@ function StayForm({ property, initial, party, guests }: { property: PropertyDeta
   const [error, setError] = useState<string | null>(null)
   const counted = party.adults + party.children
   const ready = !!(dates.checkIn && dates.checkOut)
-  const quote = ready ? quoteStay(property.priceNow, dates.checkIn, dates.checkOut, counted) : null
+  // The owner's seasons are quoted here too, so the figure shown is the one the API will charge.
+  const quote = ready ? quoteStay(property.priceNow, dates.checkIn, dates.checkOut, counted, property.ratePeriods ?? []) : null
 
   const reserve = () => {
     if (!ready) {

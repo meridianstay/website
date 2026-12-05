@@ -1,5 +1,5 @@
 import type { ListingStatus, PropertyType, UserRole } from './types'
-import type { Management } from './pricing'
+import type { Management, RatePeriod } from './pricing'
 import type { DayUseSettings, GuestBreakdown, HouseRules } from './listing'
 
 // Shapes returned by @meridian/api. Shared by the API and every frontend.
@@ -86,6 +86,11 @@ export interface DateRange {
 export interface PropertyDetail extends PropertySummary {
   /** A tour video, if the host added one. */
   videoUrl: string
+  /**
+   * Seasons, festivals and weekends priced differently. The booking box quotes from these so the
+   * figure a guest is shown is the one the API will charge.
+   */
+  ratePeriods: RatePeriod[]
   areaSqft: number | null
   gatheringCapacity: number | null
   checkInTime: string
@@ -252,6 +257,11 @@ export interface ListingInput {
   amenities: string[]
   /** Discount on this listing, in percent (0–70). */
   discountPct: number
+  /**
+   * Seasons, festivals and weekends that cost something other than the everyday price. A night
+   * takes the last period that covers it; with none, every night costs `price`.
+   */
+  ratePeriods: RatePeriod[]
   /** Built-up area in square feet, if the host gives it. */
   areaSqft: number | null
   /** Most people allowed for a day event or party (can exceed overnight guests). */

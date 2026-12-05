@@ -1,4 +1,4 @@
-import { addDays, defaultDayUse, defaultHouseRules, discountedPrice, distanceKm, parsePropertyCode, placeSlug, type Destination, type Amenity, type HouseRules, type Management, type DateRange, type ListingInput, type ListingStatus, type PropertySummary, type PropertyType, type SearchQuery } from '@meridian/shared'
+import { addDays, defaultDayUse, defaultHouseRules, discountedPrice, distanceKm, parsePropertyCode, placeSlug, type Destination, type Amenity, type HouseRules, type Management, type DateRange, type ListingInput, type ListingStatus, type PropertySummary, type PropertyType, type RatePeriod, type SearchQuery } from '@meridian/shared'
 import type { Transaction } from 'firebase-admin/firestore'
 import { C, all, col, daysOf, firestore, nextId, nightsOf, nowISO } from '../store/db'
 import { busyPeriods, type DaySlot, type NightLock } from './schedule'
@@ -24,6 +24,8 @@ export interface PropertyDoc {
   assured: boolean
   /** Host discount in percent (0–70), applied to nightly and day-use prices. */
   discountPct: number
+  /** Seasons, festivals and weekends priced differently from the everyday rate. */
+  ratePeriods?: RatePeriod[]
   dayUse: { enabled: boolean; blockHours: number; priceMinor: number; extraHourMinor: number; opensAt: string; closesAt: string }
   approvedAt: string | null; createdAt: string; updatedAt: string
 }
@@ -36,6 +38,7 @@ export function withPropDefaults(p: PropertyDoc): PropertyDoc {
     checkInTime: p.checkInTime ?? '14:00', checkOutTime: p.checkOutTime ?? '11:00',
     houseRules: { ...defaultHouseRules, ...p.houseRules }, securityDepositMinor: p.securityDepositMinor ?? 0, address: p.address ?? '',
     overnight: p.overnight ?? true, assured: p.assured ?? false, discountPct: p.discountPct ?? 0, videoUrl: p.videoUrl ?? '',
+    ratePeriods: p.ratePeriods ?? [],
     dayUse: p.dayUse ?? { enabled: false, blockHours: defaultDayUse.blockHours, priceMinor: defaultDayUse.price * 100, extraHourMinor: defaultDayUse.extraHourPrice * 100, opensAt: defaultDayUse.opensAt, closesAt: defaultDayUse.closesAt },
   }
 }
@@ -65,7 +68,7 @@ const ref = (id: number) => col(C.properties).doc(String(id))
 
 /** The newer listing fields, converted for storage (rupees → paise). */
 const detailFields = (input: ListingInput) => ({
-  discountPct: input.discountPct, areaSqft: input.areaSqft, gatheringCapacity: input.gatheringCapacity, checkInTime: input.checkInTime, checkOutTime: input.checkOutTime,
+  discountPct: input.discountPct, ratePeriods: input.ratePeriods ?? [], areaSqft: input.areaSqft, gatheringCapacity: input.gatheringCapacity, checkInTime: input.checkInTime, checkOutTime: input.checkOutTime,
   houseRules: input.houseRules, securityDepositMinor: Math.round(input.securityDeposit * 100), address: input.address, overnight: input.overnight,
   dayUse: {
     enabled: input.dayUse.enabled, blockHours: input.dayUse.blockHours, priceMinor: Math.round(input.dayUse.price * 100),
@@ -234,6 +237,7 @@ export const propertiesRepo = {
       description: p.description, city: p.city, region: p.region, country: p.country, price: p.pricePerNightMinor / 100,
       beds: p.bedrooms, baths: p.bathrooms, maxGuests: p.maxGuests, lat: p.lat, lng: p.lng, coverImage: p.coverImageUrl,
       photos: p.photos, videoUrl: p.videoUrl ?? '', amenities: p.amenities, management: p.management ?? 'self', discountPct: p.discountPct ?? 0,
+      ratePeriods: p.ratePeriods ?? [],
       areaSqft: p.areaSqft, gatheringCapacity: p.gatheringCapacity, checkInTime: p.checkInTime, checkOutTime: p.checkOutTime,
       houseRules: p.houseRules, securityDeposit: p.securityDepositMinor / 100, address: p.address, overnight: p.overnight,
       dayUse: { enabled: p.dayUse.enabled, blockHours: p.dayUse.blockHours, price: p.dayUse.priceMinor / 100, extraHourPrice: p.dayUse.extraHourMinor / 100, opensAt: p.dayUse.opensAt, closesAt: p.dayUse.closesAt },

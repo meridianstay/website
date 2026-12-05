@@ -2,6 +2,17 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.53.0 — 2026-12-05
+
+### Seasons, festivals and weekends can cost what they are worth
+An owner could set one nightly price for the whole year. In a market this seasonal that left money on both sides of the table — too dear in the monsoon, far too cheap at Diwali.
+
+- **Listing editor → Seasons and weekends.** Name a stretch of dates, give it a nightly price, and choose which nights of the week it covers: leave the days empty for a season, or pick Friday and Saturday for a weekend rate.
+- **A night takes the price of the last season that covers it**, so a narrow period written underneath a broad one wins — Diwali beats the winter season without having to carve the winter season around it.
+- **The guest is quoted per night.** The booking box and checkout price from the same seasons the API charges from, so the figure shown is the figure taken, and the breakdown names the season a night came from.
+- Extra-guest charges follow what the nights actually cost rather than the everyday rate.
+- A stay with no seasons set is priced exactly as it always was.
+
 ## 0.52.0 — 2026-12-05
 
 ### A link to a stay finally looks like that stay

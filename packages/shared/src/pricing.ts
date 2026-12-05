@@ -1,4 +1,4 @@
-import { daysBetween } from './dates'
+import { addDays, daysBetween } from './dates'
 
 /** Currency used across every app. */
 export const CURRENCY = { code: 'INR', symbol: '₹', locale: 'en-IN' } as const
@@ -62,15 +62,88 @@ export interface Quote {
   extraGuestAmount: number
   serviceFee: number
   total: number
+  /** Each night and what it cost, where the owner's seasonal rates made them differ. Empty otherwise. */
+  nightly: NightRate[]
 }
 
-/** Price breakdown for a stay. The API recomputes this when a booking is made. */
-export function quoteStay(pricePerNight: number, checkIn: string, checkOut: string, guests: number): Quote {
+/**
+ * A stretch of the year with a price of its own: Diwali, the monsoon, or every Friday and Saturday.
+ * An owner sets as many as they like; a night takes its price from the last one that covers it, so
+ * a narrow period written later beats a broad one written earlier.
+ */
+export interface RatePeriod {
+  id: string
+  /** What the owner calls it, shown to them and on the guest's breakdown. */
+  label: string
+  /** Both inclusive, YYYY-MM-DD. */
+  from: string
+  to: string
+  pricePerNight: number
+  /**
+   * Which nights of the week it covers, 0 for Sunday through 6 for Saturday. Empty means every
+   * night, which is how a season is written; [5, 6] is how a weekend rate is written.
+   */
+  days: number[]
+}
+
+export const RATE_PERIOD_LIMIT = 40
+
+/** Whether a period covers a date. A night belongs to the date it starts on. */
+export function periodCovers(period: RatePeriod, date: string): boolean {
+  if (date < period.from || date > period.to) return false
+  if (!period.days?.length) return true
+  return period.days.includes(new Date(`${date}T00:00:00Z`).getUTCDay())
+}
+
+/** What one night costs: the last period that covers it, or the everyday price. */
+export function nightlyRateFor(base: number, periods: RatePeriod[], date: string): { price: number; label: string | null } {
+  for (let i = periods.length - 1; i >= 0; i--) {
+    if (periodCovers(periods[i], date)) return { price: periods[i].pricePerNight, label: periods[i].label }
+  }
+  return { price: base, label: null }
+}
+
+/** Every night of a stay with what it costs, which is what the guest is shown when they differ. */
+export function nightlyRates(base: number, periods: RatePeriod[], checkIn: string, checkOut: string): NightRate[] {
+  const out: NightRate[] = []
+  for (let d = checkIn; d < checkOut; d = addDays(d, 1)) {
+    const { price, label } = nightlyRateFor(base, periods, d)
+    out.push({ date: d, price, label })
+  }
+  return out
+}
+
+export interface NightRate {
+  date: string
+  price: number
+  /** The period this night's price came from, or null where it is the everyday one. */
+  label: string | null
+}
+
+/**
+ * Price breakdown for a stay. The API recomputes this when a booking is made.
+ *
+ * `periods` are the owner's seasonal and weekend rates. With none, every night costs the same and
+ * this behaves exactly as it did. `pricePerNight` is the average across the stay, which is what a
+ * guest is quoted and what a later refund works from; `nightly` carries the real figures.
+ */
+export function quoteStay(pricePerNight: number, checkIn: string, checkOut: string, guests: number, periods: RatePeriod[] = []): Quote {
   const nights = nightsBetween(checkIn, checkOut)
-  const baseAmount = pricePerNight * nights
+  const nightly = periods.length ? nightlyRates(pricePerNight, periods, checkIn, checkOut) : []
+  const baseAmount = nightly.length ? nightly.reduce((sum, n) => sum + n.price, 0) : pricePerNight * nights
+  const average = nights > 0 ? Math.round(baseAmount / nights) : pricePerNight
   const extraGuests = Math.max(0, guests - BASE_GUESTS)
   const extraGuestAmount = Math.round(baseAmount * extraGuests * EXTRA_GUEST_RATE)
-  return { nights, pricePerNight, baseAmount, extraGuests, extraGuestAmount, serviceFee: SERVICE_FEE, total: baseAmount + extraGuestAmount + SERVICE_FEE }
+  return {
+    nights,
+    pricePerNight: average,
+    baseAmount,
+    extraGuests,
+    extraGuestAmount,
+    serviceFee: SERVICE_FEE,
+    total: baseAmount + extraGuestAmount + SERVICE_FEE,
+    nightly,
+  }
 }
 
 /**
