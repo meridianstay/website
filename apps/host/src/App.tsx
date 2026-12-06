@@ -19,12 +19,14 @@ const CalendarSync = lazy(() => import('./pages/CalendarSync').then((m) => ({ de
 const PageEditor = lazy(() => import('./pages/PageEditor').then((m) => ({ default: m.PageEditor })))
 const Invoices = lazy(() => import('./pages/Invoices').then((m) => ({ default: m.Invoices })))
 const Analytics = lazy(() => import('./pages/Analytics').then((m) => ({ default: m.Analytics })))
+const Messages = lazy(() => import('./pages/Messages').then((m) => ({ default: m.Messages })))
 
 const nav: NavItem[] = [
   { to: '/', label: 'host.dashboard', icon: 'gauge-high', end: true },
   { to: '/analytics', label: 'Analytics', icon: 'chart-line' },
   { to: '/listings', label: 'host.myListings', icon: 'house-chimney' },
   { to: '/bookings', label: 'host.bookings', icon: 'calendar-days' },
+  { to: '/messages', label: 'Messages', icon: 'comments' },
   { to: '/promotions', label: 'host.promotions', icon: 'bullhorn' },
   { to: '/payouts', label: 'host.payouts', icon: 'indian-rupee-sign' },
   { to: '/invoices', label: 'Tax invoices', icon: 'book-open' },
@@ -53,6 +55,7 @@ export default function App() {
                   <Route path="listings/:id/edit" element={<Suspense fallback={<BrandLoader />}><ListingEditor /></Suspense>} />
                   <Route path="listings/:id/calendar" element={<Suspense fallback={<BrandLoader />}><ListingCalendar /></Suspense>} />
                   <Route path="bookings" element={<Suspense fallback={<BrandLoader />}><HostBookings /></Suspense>} />
+                  <Route path="messages" element={<Suspense fallback={<BrandLoader />}><Messages /></Suspense>} />
                   <Route path="promotions" element={<Suspense fallback={<BrandLoader />}><Promotions /></Suspense>} />
                   <Route path="payouts" element={<Suspense fallback={<BrandLoader />}><Payouts /></Suspense>} />
                   <Route path="invoices" element={<Suspense fallback={<BrandLoader />}><Invoices /></Suspense>} />

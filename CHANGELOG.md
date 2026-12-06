@@ -2,6 +2,23 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.56.0 — 2026-12-06
+
+### A guest can ask the owner a question
+A guest who wanted to know whether the pool is heated in December had nowhere to ask. The only way to reach an owner was to book first, or to find a phone number somewhere outside the platform.
+
+- **"Ask a question" sits under the owner's card on every stay.** One box, one send; the first message opens a conversation with that owner about that stay, and every later question about the same stay continues it rather than starting a new one.
+- **Messages** is now a menu in the guest's account and in the client portal, listing conversations newest first, each with the stay it is about, the other side's name, the last line said and a count of what has not been read.
+- **The owner is notified** the way every other message is sent — email, SMS or WhatsApp, whichever that site has switched on for the new `message.received` event — so a question does not sit unseen until the owner next signs in.
+- **Contact details are hidden until a booking is confirmed.** A phone number, an email address, a UPI id, and a number spelled out in words are covered over; the sender is told so plainly rather than having it done behind their back. Nothing is blocked or reported. Once the guest has a confirmed stay the covering stops for good, since by then both sides have each other's details anyway.
+- **The admin can read any conversation** from the control centre without marking it read for either side, which is what a dispute needs.
+
+### Technical
+- `messageThreads/{propertyId-guestId}` with a `messages` subcollection; one thread per guest per stay, so the id is derivable and a conversation cannot be duplicated by two simultaneous first messages.
+- Unread counts are moved with `FieldValue.increment` rather than read-then-written, so two messages arriving at once both count.
+- Masking is a pure function over the text (`packages/shared/src/messages.ts`) applied on the way out, not on the way in: the original is stored, so unmasking on booking needs no rewrite of history.
+- 15 tests cover the masking rules, who may read a thread, the unread counts, admin reading without clearing, and unmasking when a booking is confirmed.
+
 ## 0.55.0 — 2026-12-05
 
 ### Messages on WhatsApp

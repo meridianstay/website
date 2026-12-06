@@ -39,6 +39,7 @@ const gu: Dictionary = {
   'nav.currency': 'ચલણ',
   'nav.languageAndCurrency': 'ભાષા અને ચલણ',
   'nav.overview': 'ઓવરવ્યૂ',
+  'nav.messages': 'સંદેશા',
   'nav.reviews': 'સમીક્ષાઓ',
   'nav.payments': 'પેમેન્ટ',
   'nav.help': 'મદદ',

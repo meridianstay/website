@@ -15,6 +15,7 @@ import type { Campaign, CampaignContent } from '../campaigns'
 import type { CacheReport, CronRun, ServerReport, ServerSettings, StorageUsage } from '../server'
 import type { GstSettings, HostGst, Invoice } from '../gst'
 import type { AdminAnalytics, AnalyticsReport, AnalyticsSettings, VisitBeacon } from '../analytics'
+import type { Thread, ThreadSummary } from '../messages'
 import type { ClientSite, ClientSiteView, DnsTarget, DomainCheck } from '../clientSite'
 import type { ClientPageDesign } from '../clientPage'
 import type { ClientPlan, PlanId, Subscription, SubscriptionSettings } from '../subscription'
@@ -157,6 +158,13 @@ export const api = {
 
   /** Reviews the guest has written. */
   myReviews: () => request<{ reviews: MyReview[] }>('/account/reviews'),
+
+  /** Conversations this person is part of, whether they are the guest or the owner. */
+  conversations: () => request<{ threads: ThreadSummary[]; unread: number }>('/messages'),
+  conversation: (id: string) => request<{ thread: Thread }>(`/messages/${encodeURIComponent(id)}`),
+  /** Writes to a stay's owner, starting the conversation if there is not one yet. */
+  askOwner: (propertyId: number, body: string) => request<{ thread: Thread }>('/messages', { method: 'POST', json: { propertyId, body } }),
+  reply: (threadId: string, body: string) => request<{ thread: Thread }>('/messages', { method: 'POST', json: { threadId, body } }),
   booking: (code: string) => request<{ booking: BookingDetail }>(`/bookings/${encodeURIComponent(code)}`),
   cancelBooking: (code: string) => request<{ booking: BookingDetail }>(`/bookings/${encodeURIComponent(code)}/cancel`, { method: 'POST' }),
 
@@ -294,6 +302,8 @@ export const adminApi = {
 
   /** The marketplace's own numbers, plus every client ranked beside it, and the SEO picture. */
   analytics: (days = 30) => request<AdminAnalytics>(`/admin/analytics${qs({ days })}`),
+  /** Every conversation on the platform, for oversight. */
+  conversations: () => request<{ threads: ThreadSummary[] }>('/admin/conversations'),
 
   /** Sends a payout through RazorpayX instead of by hand. */
   sendPayout: (id: number) => request<{ payout: Payout }>(`/admin/payouts/${id}/send`, { method: 'POST' }),

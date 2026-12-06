@@ -43,6 +43,7 @@ const en: Dictionary = {
   'nav.currency': 'Currency',
   'nav.languageAndCurrency': 'Language and currency',
   'nav.overview': 'Overview',
+  'nav.messages': 'Messages',
   'nav.reviews': 'Reviews',
   'nav.payments': 'Payments',
   'nav.help': 'Help',

@@ -17,6 +17,7 @@ export type NotificationEvent =
   | 'promotion.approved'
   | 'promotion.rejected'
   | 'payout.sent'
+  | 'message.received'
 
 export type Audience = 'guest' | 'host'
 
@@ -46,6 +47,7 @@ export const NOTIFICATION_EVENTS: EventDefinition[] = [
   { event: 'promotion.approved', to: 'host', label: 'Promotion approved', when: 'A paid promotion is approved', tokens: ['dates', 'total'] },
   { event: 'promotion.rejected', to: 'host', label: 'Promotion rejected', when: 'A paid promotion is rejected and refunded', tokens: ['reason', 'total'] },
   { event: 'payout.sent', to: 'host', label: 'Payout sent', when: 'Your team marks a payout as paid', tokens: ['dates', 'total', 'reference', 'account'] },
+  { event: 'message.received', to: 'guest', label: 'New message', when: 'A guest or an owner writes in a conversation', tokens: ['from', 'property', 'message'] },
 ]
 
 export interface MessageTemplate {
@@ -172,6 +174,12 @@ export const defaultNotifications: NotificationSettings = {
       'Your promotion for {property} is running',
       'Hello {name},\n\nYour promotion for {property} is approved and runs {dates}.\n\nPaid: {total}\n\nWatch how it performs here: {link}\n\n{site}',
       '{site}: your promotion for {property} is live, {dates}.',
+    ),
+    'message.received': template(
+      '{from} sent you a message about {property}',
+      'Hello {name},\n\n{from} wrote to you about {property}:\n\n“{message}”\n\nReply here: {link}\n\n{site}',
+      '{site}: {from} sent you a message about {property}. Reply: {link}',
+      true,
     ),
     'payout.sent': template(
       '{total} is on its way to you',

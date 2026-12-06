@@ -41,6 +41,8 @@ export const C = {
   hostTax: 'hostTax',
   /** One document per scope per day of visit counts. Nothing about a person is in them. */
   analyticsDays: 'analyticsDays',
+  /** One conversation per guest per stay. Messages hang underneath each one. */
+  threads: 'messageThreads',
 } as const
 
 export const col = (name: string) => firestore.collection(name)

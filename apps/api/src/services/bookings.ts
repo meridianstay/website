@@ -12,6 +12,7 @@ import { siteOrigin } from '../http/origin'
 import { checkEmail, checkPhone, collect, str } from '../http/validate'
 import { paymentGateway, paymentsService, type GatewayConfig, type GatewayPayment } from './payments'
 import { invoiceService } from './invoices'
+import { messageService } from './messages'
 import { subscriptionService } from './subscriptions'
 
 // Booking rules: valid dates, capacity, availability, server-side pricing, commission, and the two booking modes:
@@ -119,7 +120,12 @@ async function invoiceFor(b: BookingDoc) {
       if (b.refundedMinor > 0) await invoiceService.creditNote(b.code, b.refundedMinor / 100)
       return
     }
-    if (b.status === 'Confirmed' && SETTLED_PAYMENTS.includes(b.paymentStatus)) await invoiceService.forPaidBooking(b.code)
+    if (b.status === 'Confirmed' && SETTLED_PAYMENTS.includes(b.paymentStatus)) {
+      await invoiceService.forPaidBooking(b.code)
+      // The two now have a booking between them, so any conversation they already had stops
+      // covering up phone numbers: they have each other's details on the booking anyway.
+      await messageService.markBooked(b.propertyId, b.guestId).catch(() => {})
+    }
   } catch (err) {
     console.error('invoice', b.code, (err as Error).message)
   }

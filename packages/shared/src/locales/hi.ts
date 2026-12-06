@@ -39,6 +39,7 @@ const hi: Dictionary = {
   'nav.currency': 'मुद्रा',
   'nav.languageAndCurrency': 'भाषा और मुद्रा',
   'nav.overview': 'ओवरव्यू',
+  'nav.messages': 'संदेश',
   'nav.reviews': 'समीक्षाएँ',
   'nav.payments': 'भुगतान',
   'nav.help': 'सहायता',

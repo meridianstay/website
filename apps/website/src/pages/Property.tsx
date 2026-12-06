@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { countVisit } from '../lib/analytics'
+import { AskTheOwner } from '../components/AskTheOwner'
 import { seenListings } from '../lib/useVisitCounter'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { embedUrl, formatDate, formatPrice, formatTime, HOUSE_RULES, isPlayableVideo, propertyCode, REQUEST_HOURS, type PropertyDetail, type RatingBreakdown } from '@meridian/shared'
@@ -178,6 +179,8 @@ export function Property() {
             </div>
             <Avatar user={{ name: property.host.name, email: '', avatar: property.host.avatar }} />
           </section>
+
+          <AskTheOwner propertyId={property.id} hostName={property.host.name} />
 
           {!property.revealed && (
             <section className="bg-brand-50 border border-brand-100 rounded-2xl p-4 flex gap-3">
