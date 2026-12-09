@@ -8,7 +8,7 @@ import { clientSiteService } from '../services/clientSites'
 import { contentService } from '../services/content'
 import { subscriptionService } from '../services/subscriptions'
 import { bookingsRepo, clientSitesRepo, contentRepo, subscriptionsRepo } from '../repositories'
-import { bookingService } from '../services/bookings'
+import { bookingService, reviewInviteLink } from '../services/bookings'
 import { appError, createLiveListing, createUser, day, resetDatabase, type TestUser } from './helpers'
 
 // A client's own website, and the plan that pays for it.
@@ -90,6 +90,30 @@ describe("a client's website", () => {
     assert.equal(view?.stays.length, 1)
     // The page is a shopfront: it names them and gives their number.
     assert.equal(view?.contact.phone, '9000012345')
+  })
+
+  test('a guest who booked on the client\u2019s site is sent back there to review', async () => {
+    const host = await clientOn('single')
+    const listingId = await createLiveListing(host, { title: 'Green Valley Cottage' })
+    await clientSiteService.save(host.me, content())
+    const admin = await createUser('admin')
+    await clientSiteService.approve(admin.me, host.me.id)
+
+    const slug = 'green-valley-cottage'
+    const brand = await clientSiteService.brandOf(host.me.id)
+    assert.equal(brand?.url, 'https://green-valley-farmstays.bookyourgetaway.in')
+    assert.equal(
+      reviewInviteLink(brand?.url ?? null, slug),
+      'https://green-valley-farmstays.bookyourgetaway.in/stays/green-valley-cottage#reviews',
+      'the client\u2019s own address, so the review lands on their page',
+    )
+
+    // A client without a site of their own still gets the marketplace listing.
+    const plain = await createUser('host')
+    assert.equal(await clientSiteService.brandOf(plain.me.id), null)
+    assert.ok(reviewInviteLink(null, slug).endsWith('/stays/green-valley-cottage#reviews'))
+    assert.ok(!reviewInviteLink(null, slug).includes('green-valley-farmstays'))
+    assert.ok(listingId > 0)
   })
 
   test('an edit after approval never takes the live site down', async () => {

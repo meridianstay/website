@@ -14,6 +14,7 @@ import { hostDashboard } from '../services/host'
 import { invoiceService } from '../services/invoices'
 import { subscriptionService } from '../services/subscriptions'
 import { calendarSyncService } from '../services/calendarSync'
+import { reviewService } from '../services/reviews'
 
 // Anyone signed in can host: creating a first listing turns a guest into a host.
 export const hostRoutes = new Hono<AppEnv>()
@@ -143,3 +144,10 @@ hostRoutes.delete('/host/calendar-sync/:id', async (c) => {
 // ─── The client's own tax registration and invoices ──────────────────────────
 hostRoutes.get('/host/invoices', async (c) => c.json(await invoiceService.forHost(currentUser(c).id)))
 hostRoutes.put('/host/gst', async (c) => c.json({ registration: await invoiceService.saveHostGst(currentUser(c), await body(c)) }))
+
+// ─── What guests said, and what the owner says back ──────────────────────────
+hostRoutes.get('/host/reviews', async (c) => c.json({ reviews: await reviewService.mine(currentUser(c)) }))
+hostRoutes.put('/host/reviews/:id/reply', rateLimit('review-reply', 60), async (c) => {
+  await reviewService.reply(currentUser(c), id(c), str((await body(c)).reply))
+  return c.json({ reviews: await reviewService.mine(currentUser(c)) })
+})

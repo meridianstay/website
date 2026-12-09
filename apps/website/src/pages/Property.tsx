@@ -327,6 +327,14 @@ export function Property() {
                     </p>
                   </div>
                   <p className="text-sm text-slate-600">{r.comment}</p>
+                  {r.reply && (
+                    <div className="mt-3 border-l-4 border-brand-200 bg-slate-50 rounded-r-xl pl-3 pr-3 py-2">
+                      <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
+                        {property.host.name}’s reply
+                      </p>
+                      <p className="text-sm text-slate-600 mt-1 whitespace-pre-line">{r.reply}</p>
+                    </div>
+                  )}
                 </article>
               ))}
             </div>

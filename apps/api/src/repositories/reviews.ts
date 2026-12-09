@@ -1,4 +1,4 @@
-import type { MyReview, RatingBreakdown, Review } from '@meridian/shared'
+import type { HostReview, MyReview, RatingBreakdown, Review } from '@meridian/shared'
 import { C, all, col, firestore, nextId, nowISO } from '../store/db'
 import { propertiesRepo, type PropertyDoc } from './properties'
 
@@ -9,11 +9,13 @@ export interface ReviewDoc {
   rating: number; comment: string; createdAt: string; hiddenAt: string | null
   /** 1–5 each; null on reviews written before separate ratings. `rating` is their average. */
   propertyRating?: number | null; serviceRating?: number | null
+  /** The owner's answer. Absent on reviews written before owners could reply. */
+  reply?: string | null; repliedAt?: string | null
 }
 
 const toReview = (r: ReviewDoc): Review => ({
   id: r.id, authorName: r.authorName, rating: r.rating, propertyRating: r.propertyRating ?? null, serviceRating: r.serviceRating ?? null,
-  comment: r.comment, createdAt: r.createdAt,
+  comment: r.comment, createdAt: r.createdAt, reply: r.reply || null, repliedAt: r.repliedAt ?? null,
 })
 
 export interface AdminReview extends Review { hidden: boolean; property: { slug: string; title: string } }
@@ -86,6 +88,32 @@ export const reviewsRepo = {
           },
         }
       })
+  },
+
+  /** Every visible review of the stays this owner runs, newest first — their own Reviews page. */
+  async forHost(propertyIds: number[]): Promise<HostReview[]> {
+    if (!propertyIds.length) return []
+    const owned = new Set(propertyIds)
+    const [rows, properties] = await Promise.all([all<ReviewDoc>(col(C.reviews)), all<PropertyDoc>(col(C.properties))])
+    const byId = new Map(properties.map((p) => [p.id, p]))
+    return rows
+      .filter((r) => !r.hiddenAt && owned.has(r.propertyId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((r) => ({
+        ...toReview(r),
+        propertyId: r.propertyId,
+        property: { slug: byId.get(r.propertyId)?.slug ?? '', title: byId.get(r.propertyId)?.title ?? 'Deleted listing' },
+      }))
+  },
+
+  async get(id: number) {
+    const doc = await col(C.reviews).doc(String(id)).get()
+    return doc.exists ? (doc.data() as ReviewDoc) : null
+  },
+
+  /** Writes or clears the owner's answer. An empty reply removes it. */
+  async setReply(id: number, reply: string) {
+    await col(C.reviews).doc(String(id)).update({ reply: reply || null, repliedAt: reply ? nowISO() : null })
   },
 
   async listForAdmin(q: string | null): Promise<AdminReview[]> {

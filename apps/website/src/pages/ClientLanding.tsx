@@ -8,6 +8,7 @@ import { ApiError, api } from '@meridian/shared/client'
 import { ErrorNote, Spinner, useT } from '@meridian/ui'
 import { BookingBox } from '../components/BookingBox'
 import { PhotoMosaic } from '../components/PhotoMosaic'
+import { ReviewForm } from '../components/ReviewForm'
 import { Modal } from '../components/Modal'
 import { readSearch } from '../lib/search'
 import { useDocumentTitle, useSocialMeta, useStructuredData } from '../lib/useDocumentTitle'
@@ -85,7 +86,8 @@ export function ClientLanding({ site }: { site: ClientSiteView }) {
           </section>
         )
       case 'reviews':
-        return property && property.reviews.length > 0 && <Reviews key={key} property={property} section={section} />
+        return property && (property.reviews.length > 0 || !!property.reviewableBookingCode) &&
+          <Reviews key={key} property={property} section={section} businessName={possessive(site.businessName)} onPosted={load} />
       case 'booking':
         return property && design.layout === 'stacked' && (
           <section key={key} id="book" className="scroll-mt-24 max-w-md">
@@ -153,6 +155,9 @@ export function ClientLanding({ site }: { site: ClientSiteView }) {
 
 /** A client's own heading for a section, or the one the page would have used. */
 const heading = (section: ClientSection, fallback: string) => section.title || fallback
+
+/** "Green Valley Stays" → "Green Valley Stays’", "Wayanad Retreat" → "Wayanad Retreat’s". */
+const possessive = (name: string) => (!name ? '' : /s$/i.test(name) ? `${name}\u2019` : `${name}\u2019s`)
 
 /**
  * The top of a client's site: their stay's photos running as a slideshow, with the name, the facts
@@ -315,9 +320,20 @@ function Rules({ property, section }: { property: PropertyDetail; section: Clien
   )
 }
 
-function Reviews({ property, section }: { property: PropertyDetail; section: ClientSection }) {
+/**
+ * What guests said, on the client's own page: four at first, the rest on asking, each with the
+ * owner's reply where they wrote one. A guest whose stay has finished can write theirs here rather
+ * than being sent to the marketplace to do it — they booked with this business, not with us.
+ */
+function Reviews({ property, section, businessName, onPosted }: {
+  property: PropertyDetail; section: ClientSection; businessName: string; onPosted: () => void
+}) {
+  const [showAll, setShowAll] = useState(false)
+  const shown = showAll ? property.reviews : property.reviews.slice(0, 4)
+  const more = property.reviews.length - shown.length
+
   return (
-    <section className="scroll-mt-24">
+    <section id="reviews" className="scroll-mt-24">
       <h2 className="text-xl font-extrabold text-slate-900 mb-4">
         {heading(section, 'What guests said')}
         {property.reviewCount > 0 && (
@@ -326,17 +342,37 @@ function Reviews({ property, section }: { property: PropertyDetail; section: Cli
           </span>
         )}
       </h2>
+
+      {property.reviewableBookingCode && (
+        <div className="mb-5">
+          <ReviewForm slug={property.slug} bookingCode={property.reviewableBookingCode} onPosted={onPosted} />
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-        {property.reviews.slice(0, 4).map((r) => (
+        {shown.map((r) => (
           <article key={r.id} className="bg-white rounded-2xl p-5 border border-slate-100">
             <p className="text-sm font-bold text-slate-900">
               {r.authorName}
               <span className="ml-2 font-semibold text-slate-500"><i className="fa-solid fa-star text-brand-yellow-500 mr-1" aria-hidden="true"></i>{r.rating}</span>
             </p>
             <p className="text-sm text-slate-600 mt-2 leading-relaxed">{r.comment}</p>
+            {r.reply && (
+              <div className="mt-3 border-l-4 border-brand-200 bg-slate-50 rounded-r-xl pl-3 pr-3 py-2">
+                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">{businessName || 'Our'} reply</p>
+                <p className="text-sm text-slate-600 mt-1 whitespace-pre-line">{r.reply}</p>
+              </div>
+            )}
           </article>
         ))}
       </div>
+
+      {more > 0 && (
+        <button type="button" onClick={() => setShowAll(true)}
+          className="mt-5 bg-white border border-slate-200 text-slate-700 text-xs font-bold py-3 px-6 rounded-2xl hover:border-slate-300">
+          Read {more} more {more === 1 ? 'review' : 'reviews'}
+        </button>
+      )}
     </section>
   )
 }

@@ -1,5 +1,6 @@
 import { beforeEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { REVIEW_REPLY_LIMIT } from '@meridian/shared'
 import { propertiesRepo, reviewsRepo } from '../repositories'
 import { reviewService, reviewerName } from '../services/reviews'
 import { col, C } from '../store/db'
@@ -49,6 +50,61 @@ describe('reviews', () => {
     assert.equal((await appError(() => reviewService.setHidden(admin.me, reviewId, true))).status, 400)
     await reviewService.setHidden(admin.me, reviewId, false)
     assert.deepEqual(await rating(id), { avg: 4, count: 2 })
+  })
+
+  test('the owner sees reviews of their own stays, and nobody else’s', async () => {
+    const [mine, theirs] = [await createUser('host'), await createUser('host')]
+    const guest = await createUser()
+    const [a, b] = [await createLiveListing(mine), await createLiveListing(theirs)]
+    await reviewService.post(guest.me, await slugOf(a), { bookingCode: await insertBooking(a, guest, day(-9), day(-7)), rating: 5, comment: 'The view alone was worth it.' })
+    await reviewService.post(guest.me, await slugOf(b), { bookingCode: await insertBooking(b, guest, day(-6), day(-4)), rating: 4, comment: 'Comfortable and very clean.' })
+
+    const ours = await reviewService.mine(mine.me)
+    assert.equal(ours.length, 1)
+    assert.equal(ours[0].propertyId, a)
+    assert.equal(ours[0].reply, null)
+    assert.equal((await reviewService.mine(theirs.me)).length, 1)
+  })
+
+  test('the owner can reply, change it and take it down; another owner cannot', async () => {
+    const [owner, stranger] = [await createUser('host'), await createUser('host')]
+    const guest = await createUser()
+    const id = await createLiveListing(owner)
+    await reviewService.post(guest.me, await slugOf(id), { bookingCode: await insertBooking(id, guest, day(-8), day(-6)), rating: 4, comment: 'Lovely, though the wifi dropped.' })
+    const reviewId = (await reviewService.mine(owner.me))[0].id
+
+    assert.equal((await appError(() => reviewService.reply(stranger.me, reviewId, 'Thanks!'))).status, 403)
+    assert.equal((await appError(() => reviewService.reply(owner.me, 999999, 'Thanks!'))).status, 404)
+
+    await reviewService.reply(owner.me, reviewId, 'Thank you — the router has been replaced since.')
+    let posted = (await reviewService.mine(owner.me))[0]
+    assert.equal(posted.reply, 'Thank you — the router has been replaced since.')
+    assert.ok(posted.repliedAt)
+
+    // A reply is public, so an owner who said the wrong thing can withdraw it.
+    await reviewService.reply(owner.me, reviewId, '')
+    posted = (await reviewService.mine(owner.me))[0]
+    assert.equal(posted.reply, null)
+    assert.equal(posted.repliedAt, null)
+  })
+
+  test('the reply a guest reads on the listing is the one the owner wrote', async () => {
+    const owner = await createUser('host')
+    const guest = await createUser()
+    const id = await createLiveListing(owner)
+    await reviewService.post(guest.me, await slugOf(id), { bookingCode: await insertBooking(id, guest, day(-8), day(-6)), rating: 5, comment: 'Everything was as described.' })
+    await reviewService.reply(owner.me, (await reviewService.mine(owner.me))[0].id, 'Glad you enjoyed it. Come back in the monsoon.')
+    const [visible] = await reviewsRepo.visibleForProperty(id)
+    assert.equal(visible.reply, 'Glad you enjoyed it. Come back in the monsoon.')
+  })
+
+  test('a reply that is too long is refused', async () => {
+    const owner = await createUser('host')
+    const guest = await createUser()
+    const id = await createLiveListing(owner)
+    await reviewService.post(guest.me, await slugOf(id), { bookingCode: await insertBooking(id, guest, day(-8), day(-6)), rating: 5, comment: 'No complaints at all.' })
+    const reviewId = (await reviewService.mine(owner.me))[0].id
+    assert.ok((await appError(() => reviewService.reply(owner.me, reviewId, 'x'.repeat(REVIEW_REPLY_LIMIT + 1)))).fields.reply)
   })
 
   test('validates ratings and comment', async () => {

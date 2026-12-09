@@ -70,7 +70,18 @@ export interface Review {
   serviceRating: number | null
   comment: string
   createdAt: string
+  /** What the owner said back, shown under the review. Null until they answer. */
+  reply: string | null
+  repliedAt: string | null
 }
+
+/** One review as the owner sees it in their portal, with the stay it is about. */
+export interface HostReview extends Review {
+  propertyId: number
+  property: { slug: string; title: string }
+}
+
+export const REVIEW_REPLY_LIMIT = 1200
 
 export interface Amenity {
   name: string

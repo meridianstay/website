@@ -1,7 +1,7 @@
 import type {
   AdminBooking, AdminListing, AdminReview, AdminStats, AdminUser, Amenity, AuditEntry, BookingDetail, ContactMessage,
   DbBrowseResult, DbRow, DbTableSummary, IntegrationStatus, SignInPortal,
-  HostBooking, HostCalendar, HostListing, HostStats, ListingInput, Me, MyReview, PaymentMethod, PaymentRequest, PaymentSettingsView, Place, PropertyDetail, PropertySummary, SearchQuery,
+  HostBooking, HostCalendar, HostListing, HostReview, HostStats, ListingInput, Me, MyReview, PaymentMethod, PaymentRequest, PaymentSettingsView, Place, PropertyDetail, PropertySummary, SearchQuery,
 } from '../api-types'
 import type { ListingStatus, UserRole } from '../types'
 import type { AnnouncementSettings, ContentPage, HomepageSettings, PublicSite, SignInSettings, SiteSettings, UploadSettings } from '../content'
@@ -213,6 +213,12 @@ export const hostApi = {
   }>('/host/subscription/checkout', { method: 'POST', json: { planId } }),
   confirmSubscription: (value: { orderId: string; paymentId: string; signature: string; planId: PlanId }) =>
     request<{ subscription: Subscription }>('/host/subscription/confirm', { method: 'POST', json: value }),
+
+  /** Every review of this client's stays, with whatever they have already said back. */
+  reviews: () => request<{ reviews: HostReview[] }>('/host/reviews'),
+  /** Writes the owner's answer under one review. An empty reply takes it down. */
+  replyToReview: (id: number, reply: string) =>
+    request<{ reviews: HostReview[] }>(`/host/reviews/${id}/reply`, { method: 'PUT', json: { reply } }),
 
   calendarSync: () => request<{ stays: PropertySync[] }>('/host/calendar-sync'),
   addCalendar: (value: { propertyId: number; platform: SyncPlatform; url: string; name: string }) =>

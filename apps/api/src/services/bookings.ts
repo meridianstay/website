@@ -9,6 +9,7 @@ import { nowISO } from '../store/db'
 import { AppError, notFound } from '../http/errors'
 import { notifyService } from './notify'
 import { siteOrigin } from '../http/origin'
+import { clientSiteService } from './clientSites'
 import { checkEmail, checkPhone, collect, str } from '../http/validate'
 import { paymentGateway, paymentsService, type GatewayConfig, type GatewayPayment } from './payments'
 import { invoiceService } from './invoices'
@@ -140,6 +141,14 @@ async function announce(event: NotificationEvent, b: BookingDoc, extra: Record<s
   if (toHost) tokens.link = `${siteOrigin()}/host/bookings`
   await notifyService.send(event, who, tokens, b.code)
 }
+
+/**
+ * Where a guest is sent to write their review. A guest who booked at the client's own website goes
+ * back there, not to the marketplace: they came for that business, and their words are worth most
+ * on that business's own page. Everyone else goes to the listing.
+ */
+export const reviewInviteLink = (brandUrl: string | null, slug: string) =>
+  `${brandUrl || siteOrigin()}/stays/${slug}#reviews`
 
 export const bookingService = {
   async create(guest: Me, uid: string, req: BookingRequest): Promise<{ booking: BookingDetail; payment: PaymentRequest | null }> {
@@ -520,9 +529,16 @@ export const bookingService = {
       reminders++
     }
 
+    // One lookup per client rather than per booking: a busy owner's whole day costs one read.
+    const brands = new Map<number, string | null>()
+    const brandUrl = async (hostId: number) => {
+      if (!brands.has(hostId)) brands.set(hostId, (await clientSiteService.brandOf(hostId))?.url ?? null)
+      return brands.get(hostId)!
+    }
+
     for (const b of await bookingsRepo.endingOn(yesterday)) {
       if (b.status !== 'Confirmed' || b.reviewed || b.reviewInvitedAt) continue
-      await announce('review.invite', b, { link: `${siteOrigin()}/stays/${b.property.slug}#reviews` })
+      await announce('review.invite', b, { link: reviewInviteLink(await brandUrl(b.hostId), b.property.slug) })
       await bookingsRepo.setFields(b.code, { reviewInvitedAt: nowISO() })
       invites++
     }

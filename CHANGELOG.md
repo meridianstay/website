@@ -2,6 +2,22 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.57.0 — 2026-12-09
+
+### Reviews belong on the client’s own website
+A guest who found a stay at the client’s own address, booked there and stayed there was then emailed a link to the marketplace to write their review. Their words landed on our page rather than the one their host paid for.
+
+- **The review invitation now goes to the client’s own site** when the stay belongs to a client who has one. Everyone else still goes to the marketplace listing, exactly as before.
+- **A guest can write the review there**, on the client’s page, in the client’s own colour — the same box the marketplace uses, with nothing to click through to.
+- **Reviews** is a new menu in the client portal: every review of their stays, newest first, with a filter for the ones nobody has answered.
+- **The owner can reply.** The reply appears under the review on the marketplace and on their own website, and can be edited or taken down again — a public answer written in haste should not be permanent.
+- **The client’s page shows four reviews and offers the rest** rather than quietly stopping at four.
+
+### Technical
+- A reply is stored on the review itself and merged in on the way out, so reviews written before owners could answer need no migration.
+- The invitation looks a client’s website up once per client per nightly run, not once per booking.
+- 5 tests cover who may reply, what an owner may see, editing and withdrawing a reply, the length limit, and the address an invitation is sent to.
+
 ## 0.56.0 — 2026-12-06
 
 ### A guest can ask the owner a question
