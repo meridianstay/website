@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { ErrorNote, PageHeader, Panel, Spinner } from '@meridian/ui'
-import { BASE_CURRENCY, CURRENCIES, PAYOUT_SCHEDULES, ratesAge, type AnalyticsSettings, type CurrencySettings, type CommissionRates, type IntegrationStatus, type PaymentSettingsView, type PayoutSettings, type PromotionSettings, type ServiceCheck, type SignInSettings, type UploadSettings } from '@meridian/shared'
+import { BASE_CURRENCY, CURRENCIES, PAYOUT_SCHEDULES, ratesAge, type AnalyticsSettings, type CurrencySettings, type DepositSettings, type CommissionRates, type IntegrationStatus, type PaymentSettingsView, type PayoutSettings, type PromotionSettings, type ServiceCheck, type SignInSettings, type UploadSettings } from '@meridian/shared'
 import { ApiError, adminApi } from '@meridian/shared/client'
 
 const SERVICES: [key: keyof IntegrationStatus['services'], label: string, detail: string][] = [
@@ -18,6 +18,7 @@ export function Settings() {
   const [promotions, setPromotions] = useState<PromotionSettings | null>(null)
   const [payouts, setPayouts] = useState<PayoutSettings | null>(null)
   const [analytics, setAnalytics] = useState<AnalyticsSettings | null>(null)
+  const [deposits, setDeposits] = useState<DepositSettings | null>(null)
   const [demoReset, setDemoReset] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -33,13 +34,14 @@ export function Settings() {
         setPromotions(settings.promotions)
         setPayouts(settings.payouts)
         setAnalytics(settings.analytics)
+        setDeposits(settings.deposits)
       })
       .catch((e) => setError(e.message))
   }
   useEffect(load, [])
 
   if (error && !status) return <ErrorNote message={error} onRetry={load} />
-  if (!status || !signIn || !uploads || !commission || !promotions || !payouts || !analytics) return <Spinner />
+  if (!status || !signIn || !uploads || !commission || !promotions || !payouts || !analytics || !deposits) return <Spinner />
 
   const modeLabel = { emulator: 'Local emulator (development)', live: 'Live Firebase project', unconfigured: 'Not connected' }[status.mode]
 
@@ -95,6 +97,52 @@ export function Settings() {
               </select>
               <p className="text-xs text-slate-500 mt-1">{PAYOUT_SCHEDULES.find((s) => s.value === payouts.schedule)?.explain}</p>
             </div>
+          </SettingsForm>
+
+          <SettingsForm title="Damage deposits" save={() => adminApi.saveDeposits(deposits)}>
+            <p className="text-sm text-slate-500">
+              A deposit a listing asks for is taken with the guest's payment and held by us, never by the owner. It goes
+              back in full when the window below closes with no claim — which is almost every stay. Nothing here is
+              revenue: deposits carry no commission and no GST, and never reach a payout unless a claim is upheld.
+            </p>
+
+            <Toggle
+              label="Hold deposits online" checked={deposits.enabled}
+              detail="Off puts deposits back to cash between the guest and the owner at check-in. Deposits already held are still seen through to their end."
+              onChange={(enabled) => setDeposits({ ...deposits, enabled })}
+            />
+
+            <div>
+              <label htmlFor="deposit-hours" className="block text-xs font-bold uppercase text-slate-500">Window to claim</label>
+              <div className="flex items-center mt-1">
+                <input id="deposit-hours" type="number" min={12} max={336} value={deposits.claimHours}
+                  onChange={(e) => setDeposits({ ...deposits, claimHours: Number(e.target.value) })}
+                  className="w-24 bg-slate-50 border border-slate-200 rounded-l-xl p-2.5 text-sm font-semibold focus:outline-none focus:border-brand-500" />
+                <span className="px-3 py-2.5 bg-slate-100 border border-l-0 border-slate-200 rounded-r-xl text-sm text-slate-600">hours after check-out</span>
+              </div>
+              <p className="text-xs text-slate-400 mt-1">
+                Long enough for an owner to walk the rooms, short enough that a guest is not waiting on their own money.
+                48 hours is about right; the most allowed is 14 days.
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="deposit-max" className="block text-xs font-bold uppercase text-slate-500">Most a stay may hold</label>
+              <div className="flex items-center mt-1">
+                <span className="px-3 py-2.5 bg-slate-100 border border-r-0 border-slate-200 rounded-l-xl text-sm text-slate-600">₹</span>
+                <input id="deposit-max" type="number" min={0} max={200000} step={500} value={deposits.maxAmount}
+                  onChange={(e) => setDeposits({ ...deposits, maxAmount: Number(e.target.value) })}
+                  className="w-32 bg-slate-50 border border-slate-200 rounded-r-xl p-2.5 text-sm font-semibold focus:outline-none focus:border-brand-500" />
+              </div>
+              <p className="text-xs text-slate-400 mt-1">
+                A listing asking for more holds this much instead. It is the guest's money and comes out of their account
+                on the day, so a figure that reads as a deterrent costs you the booking.
+              </p>
+            </div>
+
+            <p className="text-xs text-slate-500">
+              Claims owners file land on <Link to="/deposits" className="font-semibold text-brand-700">Deposit claims</Link>.
+            </p>
           </SettingsForm>
 
           <CurrencyPanel />

@@ -1,4 +1,4 @@
-import { addDays, bookingUnlocked, commissionMinor, dayUseRefundMinor, defaultCommission, guestRefundMinor, type BookingDetail, type GuestBreakdown, type BookingState, type HostBooking, type Management, type PaymentMethod, type PaymentState, type PropertyType } from '@meridian/shared'
+import { addDays, bookingUnlocked, commissionMinor, dayUseRefundMinor, defaultCommission, emptyDeposit, guestRefundMinor, type BookingDetail, type DepositState, type DepositView, type GuestBreakdown, type BookingState, type HostBooking, type Management, type PaymentMethod, type PaymentState, type PropertyType } from '@meridian/shared'
 import type { Transaction } from 'firebase-admin/firestore'
 import { C, all, col, daysOf, firestore, nightsOf, nowISO } from '../store/db'
 import { dayUseConflict, isLive, stayClashesWithDayUse, type DaySlot, type NightLock } from './schedule'
@@ -44,10 +44,56 @@ export interface BookingDoc {
   /** stay: nights checkIn → checkOut. dayuse: one day (checkIn), startTime → endTime ("HH:MM"). */
   kind: 'stay' | 'dayuse'; startTime: string | null; endTime: string | null; hours: number | null
   guestBreakdown: GuestBreakdown; securityDepositMinor: number; checkInTime: string; checkOutTime: string
+  /**
+   * The damage deposit, which is held by the platform and is NOT part of totalMinor: it carries no
+   * commission, no GST and no payout, and is given back unless the owner claims against it.
+   */
+  depositState?: DepositState
+  depositHeldMinor?: number
+  depositAwardedMinor?: number
+  depositReturnedMinor?: number
+  /** When the owner's claim window shuts; after that the money goes back by itself. */
+  depositClaimBy?: string | null
+  depositClaim?: StoredClaim | null
+  depositDecision?: string | null
+  depositDecidedAt?: string | null
   /** Coupon used at checkout, and what it took off (already reflected in totalMinor). */
   couponCode: string | null; discountMinor: number
   /** The property's exact address when booked; shown only once the booking is confirmed. */
   address: string
+}
+
+/** A claim as it is stored: rupees become minor units, everything else is as the owner wrote it. */
+export interface StoredClaim {
+  amountMinor: number
+  reason: string
+  photos: string[]
+  filedAt: string
+  guestReply?: string | null
+  guestRepliedAt?: string | null
+  guestDecision?: 'accepted' | 'disputed' | null
+}
+
+/** The stored deposit fields, read back as the shape the apps use. */
+export function depositOf(b: BookingDoc): DepositView {
+  const state = b.depositState ?? 'none'
+  if (state === 'none' && !b.depositHeldMinor) return emptyDeposit
+  const c = b.depositClaim
+  return {
+    state,
+    held: (b.depositHeldMinor ?? 0) / 100,
+    awarded: (b.depositAwardedMinor ?? 0) / 100,
+    returned: (b.depositReturnedMinor ?? 0) / 100,
+    claimBy: b.depositClaimBy ?? null,
+    claim: c
+      ? {
+        amount: c.amountMinor / 100, reason: c.reason, photos: c.photos ?? [], filedAt: c.filedAt,
+        guestReply: c.guestReply ?? null, guestRepliedAt: c.guestRepliedAt ?? null, guestDecision: c.guestDecision ?? null,
+      }
+      : null,
+    decision: b.depositDecision ?? null,
+    decidedAt: b.depositDecidedAt ?? null,
+  }
 }
 
 /**
@@ -104,6 +150,7 @@ export function toBooking(b: BookingDoc, today: string): BookingDetail {
     paymentStatus: b.paymentStatus, refunded: b.refundedMinor / 100, expiresAt: HOLDING.includes(b.status) ? b.expiresAt : null,
     instantBook: b.instantBook, kind: b.kind, startTime: b.startTime, endTime: b.endTime, hours: b.hours, guestBreakdown: b.guestBreakdown,
     securityDeposit: b.securityDepositMinor / 100, checkInTime: b.checkInTime, checkOutTime: b.checkOutTime,
+    deposit: depositOf(b),
     couponCode: b.couponCode, discount: b.discountMinor / 100,
     address: (open && b.address) || null,
     host: open ? b.host : null,
@@ -130,7 +177,8 @@ export type NewBooking = Pick<BookingDoc,
   'code' | 'propertyId' | 'guestId' | 'checkIn' | 'checkOut' | 'nights' | 'guests' | 'currency' | 'pricePerNightMinor' | 'baseMinor' |
   'extraGuestMinor' | 'serviceFeeMinor' | 'totalMinor' | 'commissionPct' | 'commissionMinor' | 'hostPayoutMinor' | 'paymentMethod' |
   'contactPhone' | 'contactEmail' | 'specialRequests' | 'status' | 'paymentStatus' | 'expiresAt' | 'kind' | 'startTime' | 'endTime' | 'hours' |
-  'guestBreakdown' | 'securityDepositMinor' | 'checkInTime' | 'checkOutTime' | 'couponCode' | 'discountMinor' | 'cancellationFeePct'>
+  'guestBreakdown' | 'securityDepositMinor' | 'checkInTime' | 'checkOutTime' | 'couponCode' | 'discountMinor' | 'cancellationFeePct'> &
+  Partial<Pick<BookingDoc, 'depositState' | 'depositHeldMinor'>>
 
 /** Frees a booking's nights, but only those it still owns (an expired hold may have been taken over). */
 async function releaseNights(tx: Transaction, b: BookingDoc) {
@@ -277,6 +325,24 @@ export const bookingsRepo = {
 
   /** Bookings whose stay ended on this date, for the review invitation. */
   endingOn: (date: string) => readAll(col(C.bookings).where('checkOut', '==', date)),
+
+  /** Deposits whose claim window has run out, so the money goes back to the guest. */
+  async depositsDue(now: string) {
+    const rows = await readAll(col(C.bookings).where('depositState', '==', 'held'))
+    return rows.filter((b) => !!b.depositClaimBy && b.depositClaimBy <= now)
+  },
+
+  /** Deposits an owner has claimed against, newest first: our team's queue. */
+  async depositsClaimed() {
+    const rows = await readAll(col(C.bookings).where('depositState', '==', 'claimed'))
+    return rows.sort((a, b) => (b.depositClaim?.filedAt ?? '').localeCompare(a.depositClaim?.filedAt ?? ''))
+  },
+
+  /** Stays that have ended with a deposit still held and no window opened yet. */
+  async depositsToOpen(today: string) {
+    const rows = await readAll(col(C.bookings).where('depositState', '==', 'held'))
+    return rows.filter((b) => !b.depositClaimBy && b.checkOut <= today && b.status === 'Confirmed')
+  },
 
   /** Every booking at this host's properties, as stored — used by payouts, which needs the raw sums. */
   forHostRaw: (hostId: number) => readAll(col(C.bookings).where('hostId', '==', hostId)),

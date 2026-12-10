@@ -52,12 +52,15 @@ const lineOf = (b: BookingDoc): PayoutLine => ({
   gross: (b.totalMinor - b.refundedMinor) / 100,
   commissionPct: b.commissionPct,
   commission: b.commissionMinor / 100,
-  net: b.hostPayoutMinor / 100,
+  // A damage deposit awarded to the owner is theirs; the rest of the deposit never was, and is
+  // not in `gross` either, because it is the guest's money passing through.
+  deposit: (b.depositAwardedMinor ?? 0) / 100,
+  net: (b.hostPayoutMinor + (b.depositAwardedMinor ?? 0)) / 100,
 })
 
 /** Bookings that have earned a host money: confirmed, paid for, and not cancelled away to nothing. */
 const earned = (b: BookingDoc) =>
-  !!b.confirmedAt && b.hostPayoutMinor > 0 && (b.status === 'Confirmed' || b.status === 'Cancelled')
+  !!b.confirmedAt && (b.hostPayoutMinor > 0 || (b.depositAwardedMinor ?? 0) > 0) && (b.status === 'Confirmed' || b.status === 'Cancelled')
 
 export const payoutService = {
   async view(hostId: number): Promise<PayoutAccountView> {

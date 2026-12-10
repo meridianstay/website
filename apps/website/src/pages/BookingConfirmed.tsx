@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { bookingWhen, formatTime, formatPrice, REQUEST_HOURS, type BookingDetail } from '@meridian/shared'
 import { ApiError, api, appLink } from '@meridian/shared/client'
+import { DepositPanel } from '../components/DepositPanel'
 import { ErrorNote, Spinner, useAuth, useT } from '@meridian/ui'
 import { PriceBreakdown } from '../components/PriceBreakdown'
 import { CheckoutDismissed, payWithRazorpay } from '../lib/razorpay'
@@ -133,11 +134,13 @@ export function BookingConfirmed() {
               {booking.kind === 'stay' && (
                 <div className="bg-slate-50 rounded-xl p-3"><dt className="text-xs font-bold uppercase text-slate-500">{t('booking.times')}</dt><dd className="text-slate-800 mt-1">Check-in from {formatTime(booking.checkInTime)} · check-out by {formatTime(booking.checkOutTime)}</dd></div>
               )}
-              {booking.securityDeposit > 0 && (
+              {booking.securityDeposit > 0 && booking.deposit.state === 'none' && (
                 <div className="bg-amber-50 rounded-xl p-3"><dt className="text-xs font-bold uppercase text-amber-700">{t('booking.securityDeposit')}</dt><dd className="text-slate-800 mt-1">{formatPrice(booking.securityDeposit)} at check-in, refunded at check-out</dd></div>
               )}
             </dl>
           )}
+          {/* A deposit we are holding gets its own panel: how much, where it is, when it comes back. */}
+          <DepositPanel booking={booking} onChanged={setBooking} />
           {notice && <ErrorNote message={notice} />}
           {booking.status === 'AwaitingPayment' && (
             <button type="button" onClick={pay} disabled={paying} className="w-full bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-700 hover:to-brand-600 disabled:from-slate-400 disabled:to-slate-400 text-white font-bold py-4 rounded-2xl text-sm shadow-lg shadow-brand-500/20">

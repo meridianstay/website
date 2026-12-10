@@ -51,6 +51,8 @@ export interface PayoutLine {
   gross: number
   commissionPct: number
   commission: number
+  /** A damage deposit decided in the owner's favour, which carries no commission. */
+  deposit?: number
   net: number
 }
 

@@ -1,5 +1,5 @@
 import { addDays, todayISO, type CronRun, type Me } from '@meridian/shared'
-import { analyticsRepo, auditLogRepo, serverStateRepo } from '../repositories'
+import { analyticsRepo, auditLogRepo, bookingsRepo, serverStateRepo } from '../repositories'
 import { bookingService } from './bookings'
 import { campaignService } from './campaigns'
 import { pushService } from './push'
@@ -8,6 +8,7 @@ import { calendarSyncService } from './calendarSync'
 import { analyticsService } from './analytics'
 import { payoutService } from './payouts'
 import { currencyService } from './currency'
+import { depositService } from './deposits'
 import { AppError } from '../http/errors'
 
 // The work that happens on a clock rather than because someone did something. The hosting calls
@@ -18,9 +19,19 @@ import { AppError } from '../http/errors'
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
+/**
+ * Deposits, once a day. Opening a window and closing it are the same job on purpose: a stay that
+ * ended today gets its window, and one whose window ran out gets its money back, in that order.
+ */
+async function settleDeposits() {
+  let opened = 0
+  for (const b of await bookingsRepo.depositsToOpen(todayISO())) if (await depositService.openWindow(b)) opened++
+  return { opened, returned: await depositService.returnDue() }
+}
+
 const JOBS: Record<string, () => Promise<{ result: Record<string, unknown>; summary: string }>> = {
   async daily() {
-    const [messages, schedule, pushed, subs, swept, payouts, rates] = await Promise.all([
+    const [messages, schedule, pushed, subs, swept, payouts, rates, deposits] = await Promise.all([
       bookingService.sendDailyMessages(),
       campaignService.refreshSchedule(),
       pushService.sendDueCampaigns(),
@@ -32,6 +43,10 @@ const JOBS: Record<string, () => Promise<{ result: Record<string, unknown>; summ
       // Guide prices in other currencies. A failed fetch keeps yesterday's rates rather than
       // blanking them, so this never stops the rest of the run.
       currencyService.refresh().catch((err) => ({ updated: false, skipped: false, source: 'fallback' as const, detail: (err as Error).message })),
+      // Damage deposits: start the owner's window for stays that have ended, and give back every
+      // deposit whose window ran out. A guest's money coming back must not wait on anybody opening
+      // the app, so this is the only thing that returns it.
+      settleDeposits(),
     ])
     // Only what actually happened is worth reporting: a run that did nothing should say so plainly
     // rather than listing five zeroes.
@@ -49,9 +64,11 @@ const JOBS: Record<string, () => Promise<{ result: Record<string, unknown>; summ
       // A refresh that worked is the normal case, and so is a deployment that never calls the
       // rate service at all; only a real failure is worth a line.
       !rates.updated && !rates.skipped && `exchange rates not refreshed: ${rates.detail}`,
+      deposits.returned && `${plural(deposits.returned, 'deposit')} returned`,
+      deposits.opened && `${plural(deposits.opened, 'claim window')} opened`,
     ].filter(Boolean)
     return {
-      result: { ...messages, campaigns: { ...schedule, ...pushed }, subscriptions: subs, analytics: swept, payouts, rates },
+      result: { ...messages, campaigns: { ...schedule, ...pushed }, subscriptions: subs, analytics: swept, payouts, rates, deposits },
       summary: parts.length ? parts.join(', ') : 'nothing was due',
     }
   },

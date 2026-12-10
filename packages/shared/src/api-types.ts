@@ -1,6 +1,7 @@
 import type { ListingStatus, PropertyType, UserRole } from './types'
 import type { Management, RatePeriod } from './pricing'
 import type { DayUseSettings, GuestBreakdown, HouseRules } from './listing'
+import type { DepositView } from './deposits'
 
 // Shapes returned by @meridian/api. Shared by the API and every frontend.
 
@@ -175,8 +176,10 @@ export interface BookingDetail {
   /** Coupon used, and what it took off. */
   couponCode: string | null
   discount: number
-  /** Refundable deposit to pay at check-in (₹). */
+  /** The refundable damage deposit this stay asks for (₹). */
   securityDeposit: number
+  /** Where that deposit stands: taken online and held, claimed against, or given back. */
+  deposit: DepositView
   checkInTime: string
   checkOutTime: string
   /** The property's exact address, once the booking is confirmed and paid. */

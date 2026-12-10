@@ -10,6 +10,7 @@ import { defaultSubscriptionSettings, type SubscriptionSettings } from './subscr
 import { defaultGstSettings, type GstSettings } from './gst'
 import { defaultAnalytics, type AnalyticsSettings } from './analytics'
 import { defaultCurrencySettings, type CurrencySettings } from './currency'
+import { defaultDepositSettings, type DepositSettings } from './deposits'
 // Default website content. The API copies it into the database on first start; after that
 // the admin control center edits it. Legal pages start as drafts for a lawyer to review.
 
@@ -75,6 +76,11 @@ export interface SiteSettings {
    * paid out in rupees; this only changes what a guest reads while deciding.
    */
   currency: CurrencySettings
+  /**
+   * Damage deposits taken online and held by the platform rather than in cash at the door. Public,
+   * because the website has to tell a guest what will be taken before they pay.
+   */
+  deposits: DepositSettings
   /** The colour palette every app uses. */
   theme: ThemeSettings
   branding: BrandingSettings
@@ -119,6 +125,7 @@ export const defaultSiteSettings: SiteSettings = {
   notifications: structuredClone(defaultNotifications),
   languages: structuredClone(defaultLanguages),
   currency: structuredClone(defaultCurrencySettings),
+  deposits: structuredClone(defaultDepositSettings),
   theme: { ...defaultTheme },
   branding: structuredClone(defaultBranding),
   bottomNav: structuredClone(defaultBottomNav),

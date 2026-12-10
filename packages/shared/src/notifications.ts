@@ -12,6 +12,9 @@ export type NotificationEvent =
   | 'booking.hostCancelled'
   | 'booking.reminder'
   | 'review.invite'
+  | 'deposit.returned'
+  | 'deposit.claimed'
+  | 'deposit.settled'
   | 'listing.approved'
   | 'listing.rejected'
   | 'promotion.approved'
@@ -42,6 +45,9 @@ export const NOTIFICATION_EVENTS: EventDefinition[] = [
   { event: 'booking.hostCancelled', to: 'host', label: 'A guest cancelled', when: 'A guest cancels a booking at this property', tokens: ['dates', 'guestName'] },
   { event: 'booking.reminder', to: 'guest', label: 'Check-in reminder', when: 'The day before check-in', tokens: ['dates', 'address', 'hostName', 'hostPhone', 'checkInTime'] },
   { event: 'review.invite', to: 'guest', label: 'How was your stay?', when: 'The day after check-out', tokens: ['dates'] },
+  { event: 'deposit.returned', to: 'guest', label: 'Deposit returned', when: 'Nobody claimed against the deposit, so it goes back', tokens: ['deposit', 'property'] },
+  { event: 'deposit.claimed', to: 'guest', label: 'The owner has claimed against your deposit', when: 'An owner files a claim within the window after check-out', tokens: ['deposit', 'claimAmount', 'claimReason'] },
+  { event: 'deposit.settled', to: 'guest', label: 'Deposit settled', when: 'A claim is decided, by the guest accepting it or by our team', tokens: ['deposit', 'claimAmount', 'refund'] },
   { event: 'listing.approved', to: 'host', label: 'Listing is live', when: 'Our team approves a listing', tokens: [] },
   { event: 'listing.rejected', to: 'host', label: 'Listing needs changes', when: 'Our team asks for changes', tokens: ['reason'] },
   { event: 'promotion.approved', to: 'host', label: 'Promotion approved', when: 'A paid promotion is approved', tokens: ['dates', 'total'] },
@@ -153,6 +159,24 @@ export const defaultNotifications: NotificationSettings = {
       'See you tomorrow at {property}',
       'Hello {name},\n\nYour stay at {property} starts tomorrow.\n\nCheck-in: from {checkInTime}\nAddress: {address}\nYour host: {hostName}, {hostPhone}\n\nHave a wonderful time,\n{site}',
       '{site}: check-in at {property} is tomorrow from {checkInTime}. Host: {hostPhone}',
+      true,
+    ),
+    'deposit.returned': template(
+      'Your {deposit} deposit is on its way back ({code})',
+      'Hello {name},\n\nNobody claimed against the deposit for your stay at {property}, so the whole {deposit} is going back to the card you paid with. It usually takes five to seven working days to show up.\n\nBooking reference: {code}\n\nThank you for leaving the place as you found it.\n\n{site}',
+      '{site}: your {deposit} deposit for booking {code} is on its way back. Allow 5-7 working days.',
+      true,
+    ),
+    'deposit.claimed': template(
+      'The owner has claimed {claimAmount} against your deposit ({code})',
+      'Hello {name},\n\nThe owner of {property} has claimed {claimAmount} of the {deposit} deposit you paid.\n\nWhat they said: {claimReason}\n\nNothing has been paid to them yet. Look at the claim and the photographs here, and tell us whether you accept it or want us to look into it: {link}\n\nIf we do not hear from you, our team will decide.\n\n{site}',
+      '{site}: the owner has claimed {claimAmount} against your deposit for {code}. Accept or dispute: {link}',
+      true,
+    ),
+    'deposit.settled': template(
+      'Your deposit for {code} has been settled',
+      'Hello {name},\n\nThe claim against your deposit for {property} has been decided. {claimAmount} goes to the owner, and {refund} is going back to the card you paid with. Allow five to seven working days.\n\nThe reasoning is on the booking: {link}\n\n{site}',
+      '{site}: deposit for {code} settled. {refund} is on its way back to you.',
       true,
     ),
     'review.invite': template(

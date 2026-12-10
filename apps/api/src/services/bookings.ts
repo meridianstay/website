@@ -10,6 +10,7 @@ import { AppError, notFound } from '../http/errors'
 import { notifyService } from './notify'
 import { siteOrigin } from '../http/origin'
 import { clientSiteService } from './clientSites'
+import { depositToHold, setDepositAnnouncer, setDepositRefunder } from './deposits'
 import { checkEmail, checkPhone, collect, str } from '../http/validate'
 import { paymentGateway, paymentsService, type GatewayConfig, type GatewayPayment } from './payments'
 import { invoiceService } from './invoices'
@@ -56,8 +57,11 @@ const split = (b: Pick<BookingDoc, 'commissionPct'>, keptMinor: number) => {
   return { commissionMinor: commission, hostPayoutMinor: keptMinor - commission }
 }
 
+/** What the guest's card is charged: the stay, plus any damage deposit held alongside it. */
+const chargedMinor = (b: Pick<BookingDoc, 'totalMinor' | 'depositHeldMinor'>) => b.totalMinor + (b.depositHeldMinor ?? 0)
+
 function paymentRequest(cfg: GatewayConfig, b: BookingDoc): PaymentRequest {
-  return { provider: 'razorpay', keyId: cfg.keyId, orderId: b.razorpayOrderId!, amount: b.totalMinor, currency: 'INR', captureNow: b.instantBook }
+  return { provider: 'razorpay', keyId: cfg.keyId, orderId: b.razorpayOrderId!, amount: chargedMinor(b), currency: 'INR', captureNow: b.instantBook }
 }
 
 /**
@@ -78,9 +82,30 @@ async function refund(b: BookingDoc, amountMinor: number) {
   }
 }
 
+/**
+ * A stay that never happened returns the whole deposit, on top of whatever the stay itself refunds.
+ * The deposit is not a cancellation fee and is never kept: there is nothing yet to have damaged.
+ * Safe to call on a booking that holds nothing.
+ */
+async function releaseDeposit(b: BookingDoc, why: string) {
+  const held = b.depositHeldMinor ?? 0
+  if (held <= 0 || (b.depositState !== 'held' && b.depositState !== 'none' && b.depositState !== undefined)) return
+  // Only a captured deposit is money that has to come back; an authorisation lapses by itself.
+  if (b.depositState === 'held') await refund(b, held)
+  await bookingsRepo.setFields(b.code, {
+    depositState: 'returned', depositAwardedMinor: 0, depositReturnedMinor: b.depositState === 'held' ? held : 0,
+    depositDecision: `Returned in full: ${why}.`, depositDecidedAt: nowISO(), depositClaimBy: null,
+  })
+}
+
 /** Status for a payment that's being given back in full. */
 const returnedStatus = (b: BookingDoc) =>
   b.paymentStatus === 'test' ? 'test' as const : b.paymentStatus === 'paid' ? 'refunded' as const : b.paymentStatus === 'authorized' ? 'released' as const : b.paymentStatus
+
+// The deposit service decides what happens to the money; this module is the only thing that can
+// actually move it or speak to the guest, so it hands those two in rather than importing in a ring.
+setDepositRefunder(refund)
+setDepositAnnouncer((event, b, extra) => announce(event, b, extra))
 
 let lastSweep = 0
 
@@ -245,6 +270,9 @@ export const bookingService = {
     const pct = waived ? 0 : commissionPct(property.management ?? 'self', rates)
     const cfg = await paymentsService.activeConfig()
     const status = cfg ? 'AwaitingPayment' : instant ? 'Confirmed' : 'Requested'
+    // A deposit is only ever taken online. With payments off it stays what it always was: cash at
+    // the door, which the listing and the confirmation both still say.
+    const depositHeldMinor = await depositToHold(property.securityDepositMinor, !!cfg)
     const code = newBookingCode()
     const [guestDoc, hostDoc] = await Promise.all([usersRepo.findByUid(uid), usersRepo.findById(property.hostId)])
     // A guest who signed in by phone has no address on their account until now.
@@ -262,6 +290,7 @@ export const bookingService = {
         couponCode, discountMinor,
         kind, startTime: slot.startTime, endTime: slot.endTime, hours: slot.hours, guestBreakdown: party,
         securityDepositMinor: property.securityDepositMinor, checkInTime: property.checkInTime, checkOutTime: property.checkOutTime,
+        depositState: 'none', depositHeldMinor,
       }, property, guestDoc!, hostDoc)
     } catch (err) {
       if (couponCode) await couponsRepo.release(couponCode)
@@ -280,7 +309,8 @@ export const bookingService = {
     if (cfg) {
       try {
         const order = await paymentGateway().createOrder(cfg, {
-          amountMinor: totalMinor, receipt: code, capture: instant, notes: { booking: code, listing: property.title.slice(0, 200) },
+          amountMinor: totalMinor + depositHeldMinor, receipt: code, capture: instant,
+          notes: { booking: code, listing: property.title.slice(0, 200), ...(depositHeldMinor ? { deposit: String(depositHeldMinor) } : {}) },
         })
         await bookingsRepo.setFields(code, { razorpayOrderId: order.id })
         booking = { ...booking, razorpayOrderId: order.id }
@@ -339,19 +369,22 @@ export const bookingService = {
       }
       return
     }
-    if (payment.amount !== b.totalMinor) throw new AppError(400, 'The amount paid doesn’t match this booking. It will be refunded.')
+    if (payment.amount !== chargedMinor(b)) throw new AppError(400, 'The amount paid doesn’t match this booking. It will be refunded.')
 
     let status = payment.status
     if (b.instantBook && status === 'authorized') {
-      await paymentGateway().capture(cfg, payment.id, b.totalMinor).catch(async (err) => {
+      await paymentGateway().capture(cfg, payment.id, chargedMinor(b)).catch(async (err) => {
         if ((await paymentGateway().fetchPayment(cfg, payment.id)).status !== 'captured') throw err
       })
       status = 'captured'
     }
     const now = nowISO()
+    // The deposit counts as held only once the money is really captured; an authorisation on a
+    // request that may still be declined is not money anybody is holding.
+    const heldNow = (b.depositHeldMinor ?? 0) > 0 && status === 'captured' ? { depositState: 'held' as const } : {}
     const moved = await bookingsRepo.transition(b.code, ['AwaitingPayment'], () => b.instantBook
-      ? { status: 'Confirmed', paymentStatus: 'paid', razorpayPaymentId: payment.id, confirmedAt: now, expiresAt: null }
-      : { status: 'Requested', paymentStatus: status === 'captured' ? 'paid' : 'authorized', razorpayPaymentId: payment.id, expiresAt: requestDeadline(b.checkIn) })
+      ? { status: 'Confirmed', paymentStatus: 'paid', razorpayPaymentId: payment.id, confirmedAt: now, expiresAt: null, ...heldNow }
+      : { status: 'Requested', paymentStatus: status === 'captured' ? 'paid' : 'authorized', razorpayPaymentId: payment.id, expiresAt: requestDeadline(b.checkIn), ...heldNow })
     if (!moved && status === 'captured') {
       const current = await bookingsRepo.find(b.code)
       if (current?.razorpayPaymentId !== payment.id) await paymentGateway().refund(cfg, payment.id, payment.amount).catch(() => {})
@@ -419,6 +452,7 @@ export const bookingService = {
     })
     if (!before) throw new AppError(400, 'This booking can’t be cancelled. Stays can be cancelled until the day before check-in.')
     await refund(before, refundMinor)
+    await releaseDeposit(before, 'the booking was cancelled')
     // A coupon on a booking that was never confirmed can be used again.
     if (before.couponCode && !before.confirmedAt) await couponsRepo.release(before.couponCode)
     const cancelled = (await bookingsRepo.find(code))!
@@ -442,16 +476,20 @@ export const bookingService = {
     if (b.paymentStatus === 'authorized') {
       const cfg = await paymentsService.storedConfig()
       if (!cfg) throw new AppError(503, 'Razorpay keys are missing, so the payment can’t be collected. Ask an admin to check Settings → Payments.')
-      await paymentGateway().capture(cfg, b.razorpayPaymentId!, b.totalMinor).catch(async (err) => {
+      await paymentGateway().capture(cfg, b.razorpayPaymentId!, chargedMinor(b)).catch(async (err) => {
         if ((await paymentGateway().fetchPayment(cfg, b.razorpayPaymentId!)).status !== 'captured') throw err
       })
       paymentStatus = 'paid'
     }
     const now = nowISO()
-    const moved = await bookingsRepo.transition(code, ['Requested'], () => ({ status: 'Confirmed', paymentStatus, confirmedAt: now, decidedAt: now, expiresAt: null }))
+    const moved = await bookingsRepo.transition(code, ['Requested'], () => ({
+      status: 'Confirmed', paymentStatus, confirmedAt: now, decidedAt: now, expiresAt: null,
+      // The money is captured now, so the deposit is genuinely being held from this moment.
+      ...((b.depositHeldMinor ?? 0) > 0 && paymentStatus === 'paid' ? { depositState: 'held' as const } : {}),
+    }))
     if (!moved) {
       // The guest withdrew at the same moment: return what was just captured.
-      if (paymentStatus === 'paid' && b.paymentStatus === 'authorized') await refund({ ...b, paymentStatus: 'paid' }, b.totalMinor)
+      if (paymentStatus === 'paid' && b.paymentStatus === 'authorized') await refund({ ...b, paymentStatus: 'paid' }, chargedMinor(b))
       throw new AppError(409, 'The guest withdrew this request.')
     }
     const confirmed = (await bookingsRepo.find(code))!
@@ -468,6 +506,7 @@ export const bookingService = {
     }))
     if (!before) throw new AppError(400, 'This request has already been answered or has expired.')
     await refund(before, before.totalMinor)
+    await releaseDeposit(before, 'the owner declined the request')
     if (before.couponCode) await couponsRepo.release(before.couponCode)
     const declined = (await bookingsRepo.find(code))!
     await announce('booking.declined', declined, { reason: reason || '' })
@@ -482,6 +521,7 @@ export const bookingService = {
     }))
     if (!before) throw new AppError(400, 'Only upcoming or current bookings can be cancelled.')
     await refund(before, before.totalMinor)
+    await releaseDeposit(before, 'the booking was cancelled by our team')
     await auditLogRepo.record(admin, 'booking.cancel', 'booking', code, { refundMinor: before.paymentStatus === 'paid' ? before.totalMinor : 0 })
   },
 
@@ -501,7 +541,10 @@ export const bookingService = {
       status: 'Expired', decidedAt: nowISO(), ...split(cur, 0),
       ...(cur.status === 'Requested' ? { paymentStatus: returnedStatus(cur), refundedMinor: cur.paymentStatus === 'paid' ? cur.totalMinor : 0 } : {}),
     }) : null)
-    if (before?.status === 'Requested') await refund(before, before.totalMinor)
+    if (before?.status === 'Requested') {
+      await refund(before, before.totalMinor)
+      await releaseDeposit(before, 'the request was never answered')
+    }
     if (before?.couponCode) await couponsRepo.release(before.couponCode)
     // A request that lapsed reads to the guest the same as a decline: nobody took it, nothing charged.
     if (before?.status === 'Requested') {

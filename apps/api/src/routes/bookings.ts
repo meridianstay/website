@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { todayISO } from '@meridian/shared'
 import { bookingService, parsePaymentConfirmation } from '../services/bookings'
 import { couponService } from '../services/coupons'
 import { body, currentUid, currentUser, requireUser, type AppEnv } from '../http/auth'
@@ -6,6 +7,8 @@ import { AppError } from '../http/errors'
 import { str } from '../http/validate'
 import { runJob } from '../services/jobs'
 import { invoiceService } from '../services/invoices'
+import { depositService } from '../services/deposits'
+import { toBooking } from '../repositories'
 
 export const bookingRoutes = new Hono<AppEnv>()
 bookingRoutes.use('/bookings', requireUser)
@@ -44,6 +47,13 @@ bookingRoutes.post('/bookings/:code/cancel', async (c) =>
   c.json({ booking: await bookingService.cancelByGuest(currentUser(c), c.req.param('code')) }))
 
 /** The tax documents raised for a booking: its invoice, and any credit note against it. */
+/** The guest answers a claim against their deposit: accept it, or ask us to look into it. */
+bookingRoutes.post('/bookings/:code/deposit-response', async (c) => {
+  const input = (await body(c)) as { accept?: unknown; reply?: string }
+  const b = await depositService.respond(currentUser(c), c.req.param('code'), { accept: input.accept === true, reply: str(input.reply) })
+  return c.json({ booking: toBooking(b!, todayISO()) })
+})
+
 bookingRoutes.get('/bookings/:code/invoices', requireUser, async (c) =>
   c.json({ invoices: await invoiceService.forBooking(c.req.param('code')) }))
 

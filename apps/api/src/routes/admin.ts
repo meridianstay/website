@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { todayISO, type ListingStatus, type UserRole } from '@meridian/shared'
-import { auditLogRepo, contentRepo, messagesRepo, notificationsRepo, reviewsRepo, statsRepo, usersRepo, type MessageStatus } from '../repositories'
+import { auditLogRepo, contentRepo, messagesRepo, notificationsRepo, reviewsRepo, statsRepo, usersRepo, withGuest, type MessageStatus } from '../repositories'
 import { integrationsService } from '../services/integrations'
 import { bookingService } from '../services/bookings'
 import { paymentsService } from '../services/payments'
@@ -9,6 +9,7 @@ import { couponService } from '../services/coupons'
 import { appearanceService } from '../services/appearance'
 import { notifyService } from '../services/notify'
 import { payoutService } from '../services/payouts'
+import { depositService } from '../services/deposits'
 import { campaignService } from '../services/campaigns'
 import { pushService } from '../services/push'
 import { promotionService } from '../services/promotions'
@@ -314,3 +315,20 @@ adminRoutes.patch('/admin/db/tables/:table/rows', async (c) => {
   return c.json({ row: await explorerService.update(admin(c), c.req.param('table'), rowKey(JSON.stringify(b.key)), changes) })
 })
 adminRoutes.delete('/admin/db/tables/:table/rows', async (c) => (await explorerService.remove(admin(c), c.req.param('table'), rowKey(c.req.query('key'))), done()))
+
+// ─── Damage deposits our team has to decide ─────────────────────────────────
+adminRoutes.get('/admin/deposits', async (c) => {
+  const rows = await depositService.disputed()
+  return c.json({
+    deposits: rows.map((b) => ({
+      ...withGuest(b, todayISO()),
+      hostName: b.host?.name ?? '',
+    })),
+  })
+})
+
+adminRoutes.post('/admin/deposits/:code/settle', async (c) => {
+  const input = (await body(c)) as { awarded?: unknown; note?: string }
+  const b = await depositService.settle(currentUser(c), c.req.param('code'), Number(input.awarded), str(input.note))
+  return c.json({ booking: withGuest(b!, todayISO()) })
+})

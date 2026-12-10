@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { EmptyState, ErrorNote, PageHeader, Panel, Spinner, StatusBadge, useT } from '@meridian/ui'
-import { bookingWhen, formatPrice, todayISO, type BookingDetail } from '@meridian/shared'
+import { bookingWhen, depositWindowLeft, formatPrice, todayISO, type BookingDetail } from '@meridian/shared'
 import { api, appLink } from '@meridian/shared/client'
 
 // Every booking the guest has ever made, in the four states they think in: the ones coming up, the
@@ -159,6 +159,7 @@ function Trip({ booking: b, onChange }: { booking: BookingDetail; onChange: (b: 
           <p className="text-sm font-extrabold text-slate-900 mt-1 tabular-nums">{formatPrice(b.total)} <span className="text-xs font-normal text-slate-400 font-mono ml-1">{b.code}</span></p>
         </div>
       </div>
+      <DepositLine booking={b} />
       <div className="flex flex-wrap gap-2 text-xs font-bold">
         <a href={appLink('website', `/booking/${b.code}`)} className="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100">{t('account.viewBooking')}</a>
         {/* Shown once the money is in; there is nothing to invoice before that. */}
@@ -194,5 +195,36 @@ function Trip({ booking: b, onChange }: { booking: BookingDetail; onChange: (b: 
       {b.refunded > 0 && <p className="text-xs text-slate-500">Refunded {formatPrice(b.refunded)} to your original payment method.</p>}
       {error && <p role="alert" className="text-xs text-rose-600 font-semibold">{error}</p>}
     </li>
+  )
+}
+
+/**
+ * One line on a trip saying where the damage deposit stands. A guest should be able to see that
+ * their money is coming back without opening anything; the booking page has the whole story and
+ * the buttons for answering a claim.
+ */
+function DepositLine({ booking: b }: { booking: BookingDetail }) {
+  const d = b.deposit
+  if (d.state === 'none' || d.held <= 0) return null
+
+  const [tone, icon, text] = (() => {
+    if (d.state === 'returned') return ['text-brand-700 bg-brand-50', 'circle-check', `${formatPrice(d.returned)} deposit returned — allow 5–7 working days.`] as const
+    if (d.state === 'settled') return ['text-slate-600 bg-slate-100', 'handshake', `Deposit settled: ${formatPrice(d.awarded)} to the owner, ${formatPrice(d.returned)} back to you.`] as const
+    if (d.state === 'claimed') {
+      return d.claim?.guestDecision
+        ? ['text-slate-600 bg-slate-100', 'hourglass-half', `${formatPrice(d.claim.amount)} claimed against your deposit — being looked into.`] as const
+        : ['text-amber-700 bg-amber-50', 'triangle-exclamation', `The owner has claimed ${formatPrice(d.claim?.amount ?? 0)} of your deposit. Open the booking to answer.`] as const
+    }
+    const left = depositWindowLeft(d.claimBy)
+    return ['text-slate-600 bg-slate-100', 'shield-halved',
+      left && left !== 'closed'
+        ? `${formatPrice(d.held)} deposit held by us — back to you in ${left.replace(' left', '')} unless the owner claims.`
+        : `${formatPrice(d.held)} deposit held by us, returned after check-out.`] as const
+  })()
+
+  return (
+    <p className={`text-xs rounded-xl px-3 py-2 ${tone}`}>
+      <i className={`fa-solid fa-${icon} mr-1.5`} aria-hidden="true"></i>{text}
+    </p>
   )
 }

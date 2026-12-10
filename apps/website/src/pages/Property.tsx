@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { countVisit } from '../lib/analytics'
+import { useSite } from '../lib/site'
 import { AskTheOwner } from '../components/AskTheOwner'
 import { seenListings } from '../lib/useVisitCounter'
 import { Link, useParams, useSearchParams } from 'react-router'
@@ -21,6 +22,9 @@ const PropertyMap = lazy(() => import('../components/PropertyMap'))
 export function Property() {
   const t = useT()
   const { price } = useMoney()
+  const { paymentsOnline, deposits } = useSite()
+  // Whether this stay's deposit is actually taken online, or is still cash at the door.
+  const depositsOnline = paymentsOnline && deposits.enabled
   const { slug = '' } = useParams()
   const [params] = useSearchParams()
   const [property, setProperty] = useState<PropertyDetail | null>(null)
@@ -289,7 +293,12 @@ export function Property() {
             {property.securityDeposit > 0 && (
               <div className="mt-4 flex items-start gap-3 bg-amber-50 border border-amber-100 rounded-2xl p-4 max-w-prose">
                 <i className="fa-solid fa-shield-halved text-amber-600 mt-0.5" aria-hidden="true"></i>
-                <p className="text-sm text-slate-700"><span className="font-bold">Refundable security deposit: {price(property.securityDeposit)}.</span> {t('stay.depositNote')}</p>
+                <p className="text-sm text-slate-700">
+                  <span className="font-bold">Refundable damage deposit: {price(property.securityDeposit)}.</span>{' '}
+                  {depositsOnline
+                    ? `Taken with your payment and held by us, not by the owner, and returned in full within ${deposits.claimHours} hours of check-out unless the owner claims against it.`
+                    : t('stay.depositNote')}
+                </p>
               </div>
             )}
           </section>

@@ -6,6 +6,7 @@ import { ErrorNote, Spinner, useAuth, useT } from '@meridian/ui'
 import { PriceBreakdown } from '../components/PriceBreakdown'
 import { bookingQuery, partyLabel, readBooking } from '../lib/booking'
 import { useSite } from '../lib/site'
+import { useBrand } from '@meridian/ui'
 import { CheckoutDismissed, payWithRazorpay } from '../lib/razorpay'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 
@@ -17,6 +18,7 @@ const METHODS: { value: PaymentMethod; label: string; icon: string }[] = [
 
 export function Checkout() {
   const t = useT()
+  const brand = useBrand()
   const { slug = '' } = useParams()
   const [params] = useSearchParams()
   const { user } = useAuth()
@@ -35,7 +37,7 @@ export function Checkout() {
   const [couponInput, setCouponInput] = useState('')
   const [couponError, setCouponError] = useState<string | null>(null)
   const [checkingCoupon, setCheckingCoupon] = useState(false)
-  const { paymentsOnline } = useSite()
+  const { paymentsOnline, deposits } = useSite()
   useDocumentTitle('Book your stay')
 
   useEffect(() => {
@@ -69,6 +71,9 @@ export function Checkout() {
         return { nights: 0, pricePerNight: q.basePrice, baseAmount: q.basePrice, extraGuests: 0, extraGuestAmount: q.extraAmount, serviceFee: 0, total: q.total, kind: 'dayuse' as const, hours: choice.hours }
       })()
     : quoteStay(property.priceNow, checkIn, checkOut, guests, property.ratePeriods ?? [])
+  // A deposit is only taken when it can be taken online. With payments off, or deposits switched
+  // off, it goes back to being cash at the door and the note below says exactly that.
+  const held = paymentsOnline && deposits.enabled ? Math.min(property.securityDeposit, deposits.maxAmount) : 0
   const endTime = isDay ? `${String(Math.floor((minutesOf(choice.startTime) + choice.hours * 60) / 60)).padStart(2, '0')}:${String((minutesOf(choice.startTime) + choice.hours * 60) % 60).padStart(2, '0')}` : ''
   const changeLink = `${backToStay}?${bookingQuery(choice)}`
   const instant = property.management === 'managed'
@@ -161,7 +166,22 @@ export function Checkout() {
             </ul>
             {property.houseRules.notes && <p className="text-sm text-slate-600 bg-slate-50 rounded-xl p-3 whitespace-pre-line">{property.houseRules.notes}</p>}
             {property.securityDeposit > 0 && (
-              <p className="text-sm text-slate-700 bg-amber-50 rounded-xl p-3"><i className="fa-solid fa-shield-halved text-amber-600 mr-2" aria-hidden="true"></i>A refundable security deposit of <span className="font-bold">{formatPrice(property.securityDeposit)}</span> is paid to the host at check-in and returned at check-out.</p>
+              held > 0 ? (
+                <div className="text-sm text-slate-700 bg-amber-50 rounded-xl p-3 space-y-1">
+                  <p>
+                    <i className="fa-solid fa-shield-halved text-amber-600 mr-2" aria-hidden="true"></i>
+                    A refundable damage deposit of <span className="font-bold">{formatPrice(held)}</span> is taken with this
+                    payment and held by {brand.name}{brand.accent} — not by the owner.
+                  </p>
+                  <p className="text-slate-600">
+                    It goes back to you in full within {deposits.claimHours} hours of check-out. If the owner claims against
+                    it in that time, you will be told what for and can accept or ask us to look into it. Cancel, and you get
+                    the whole deposit back whatever the stay itself refunds.
+                  </p>
+                </div>
+              ) : (
+                <p className="text-sm text-slate-700 bg-amber-50 rounded-xl p-3"><i className="fa-solid fa-shield-halved text-amber-600 mr-2" aria-hidden="true"></i>A refundable security deposit of <span className="font-bold">{formatPrice(property.securityDeposit)}</span> is paid to the host at check-in and returned at check-out.</p>
+              )
             )}
           </section>
 
@@ -251,7 +271,7 @@ export function Checkout() {
                 <p className="text-xs text-slate-500 mt-0.5">{property.location}</p>
               </div>
             </div>
-            <PriceBreakdown quote={quote} discount={coupon ? { label: `Coupon ${coupon.code}`, amount: coupon.discount } : undefined} />
+            <PriceBreakdown quote={quote} deposit={held} discount={coupon ? { label: `Coupon ${coupon.code}`, amount: coupon.discount } : undefined} />
 
             <div className="pt-4 border-t border-slate-100">
               {coupon ? (

@@ -1,11 +1,12 @@
 import { Hono } from 'hono'
 import { todayISO } from '@meridian/shared'
-import { amenitiesRepo, promotionsRepo, propertiesRepo } from '../repositories'
+import { amenitiesRepo, depositOf, promotionsRepo, propertiesRepo } from '../repositories'
 import { bookingService } from '../services/bookings'
 import { promotionService } from '../services/promotions'
 import { listingService, parseListing } from '../services/listings'
 import { geocodeService } from '../services/geocode'
 import { payoutService } from '../services/payouts'
+import { depositService } from '../services/deposits'
 import { body, currentUid, currentUser, requireUser, type AppEnv } from '../http/auth'
 import { str } from '../http/validate'
 import { rateLimit } from '../http/rateLimit'
@@ -150,4 +151,10 @@ hostRoutes.get('/host/reviews', async (c) => c.json({ reviews: await reviewServi
 hostRoutes.put('/host/reviews/:id/reply', rateLimit('review-reply', 60), async (c) => {
   await reviewService.reply(currentUser(c), id(c), str((await body(c)).reply))
   return c.json({ reviews: await reviewService.mine(currentUser(c)) })
+})
+
+// ─── Damage deposits: claiming against what the platform is holding ──────────
+hostRoutes.post('/host/bookings/:code/deposit-claim', rateLimit('deposit-claim', 20), async (c) => {
+  const b = await depositService.claim(currentUser(c), c.req.param('code'), (await body(c)) as never)
+  return c.json({ deposit: depositOf(b!) })
 })

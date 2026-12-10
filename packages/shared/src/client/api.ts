@@ -4,6 +4,7 @@ import type {
   HostBooking, HostCalendar, HostListing, HostReview, HostStats, ListingInput, Me, MyReview, PaymentMethod, PaymentRequest, PaymentSettingsView, Place, PropertyDetail, PropertySummary, SearchQuery,
 } from '../api-types'
 import type { CurrencySettings } from '../currency'
+import type { DepositSettings, DepositView } from '../deposits'
 import type { ListingStatus, UserRole } from '../types'
 import type { AnnouncementSettings, ContentPage, HomepageSettings, PublicSite, SignInSettings, SiteSettings, UploadSettings } from '../content'
 import type { CommissionRates, Management } from '../pricing'
@@ -72,7 +73,7 @@ export const api = {
   updateMe: (data: { name: string; phone: string }) => request<{ user: Me }>('/me', { method: 'PATCH', json: data }),
 
   /** Uploads a photo to Firebase Storage and returns its link. */
-  upload: (file: File, purpose: 'listing' | 'avatar' | 'brand' | 'content') => {
+  upload: (file: File, purpose: 'listing' | 'avatar' | 'brand' | 'content' | 'claim') => {
     const form = new FormData()
     form.append('file', file)
     form.append('purpose', purpose)
@@ -167,6 +168,10 @@ export const api = {
   askOwner: (propertyId: number, body: string) => request<{ thread: Thread }>('/messages', { method: 'POST', json: { propertyId, body } }),
   reply: (threadId: string, body: string) => request<{ thread: Thread }>('/messages', { method: 'POST', json: { threadId, body } }),
   booking: (code: string) => request<{ booking: BookingDetail }>(`/bookings/${encodeURIComponent(code)}`),
+  /** Answer an owner's claim against a damage deposit: accept it, or ask us to look into it. */
+  answerDepositClaim: (code: string, accept: boolean, reply = '') =>
+    request<{ booking: BookingDetail }>(`/bookings/${code}/deposit-response`, { method: 'POST', json: { accept, reply } }),
+
   cancelBooking: (code: string) => request<{ booking: BookingDetail }>(`/bookings/${encodeURIComponent(code)}/cancel`, { method: 'POST' }),
 
   wishlist: () => request<{ properties: PropertySummary[] }>('/wishlist'),
@@ -216,6 +221,10 @@ export const hostApi = {
     request<{ subscription: Subscription }>('/host/subscription/confirm', { method: 'POST', json: value }),
 
   /** Every review of this client's stays, with whatever they have already said back. */
+  /** Claim against the deposit the platform is holding for a stay that has just ended. */
+  claimDeposit: (code: string, claim: { amount: number; reason: string; photos: string[] }) =>
+    request<{ deposit: DepositView }>(`/host/bookings/${code}/deposit-claim`, { method: 'POST', json: claim }),
+
   reviews: () => request<{ reviews: HostReview[] }>('/host/reviews'),
   /** Writes the owner's answer under one review. An empty reply takes it down. */
   replyToReview: (id: number, reply: string) =>
@@ -325,6 +334,11 @@ export const adminApi = {
   settings: () => request<SiteSettings>('/admin/settings'),
 
   /** Guide prices in other currencies: which are offered, the margin, and the exchange rates. */
+  /** Deposit claims waiting for our team: the guest disputed them, or never answered. */
+  deposits: () => request<{ deposits: (HostBooking & { hostName: string })[] }>('/admin/deposits'),
+  settleDeposit: (code: string, awarded: number, note: string) =>
+    request<{ booking: HostBooking }>(`/admin/deposits/${code}/settle`, { method: 'POST', json: { awarded, note } }),
+
   currency: () => request<{ currency: CurrencySettings }>('/admin/currency'),
   saveCurrency: (value: Partial<CurrencySettings>) =>
     request<{ currency: CurrencySettings }>('/admin/currency', { method: 'PUT', json: value }),
@@ -336,6 +350,7 @@ export const adminApi = {
   saveAnnouncement: (value: AnnouncementSettings) => request<void>('/admin/settings/announcement', { method: 'PUT', json: value }),
   saveSignIn: (value: SignInSettings) => request<void>('/admin/settings/signIn', { method: 'PUT', json: value }),
   saveUploads: (value: UploadSettings) => request<void>('/admin/settings/uploads', { method: 'PUT', json: value }),
+  saveDeposits: (value: DepositSettings) => request<void>('/admin/settings/deposits', { method: 'PUT', json: value }),
   saveAnalytics: (value: AnalyticsSettings) => request<void>('/admin/settings/analytics', { method: 'PUT', json: value }),
   saveGst: (value: GstSettings) => request<void>('/admin/settings/gst', { method: 'PUT', json: value }),
   saveCommission: (value: CommissionRates) => request<void>('/admin/settings/commission', { method: 'PUT', json: value }),

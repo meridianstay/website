@@ -2,6 +2,25 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.59.0 — 2026-12-10
+
+### Damage deposits, held by us instead of handed over in cash
+A guest used to give the owner ₹5,000 at the door and hope to get it back. No record, no receipt, and nobody to ask when it did not come back.
+
+- **The deposit is taken with the booking and held by BookYourGetaway**, never by the owner. The checkout spells it out: the stay total, the deposit as its own line, and *You will be charged ₹42,500, of which ₹5,000 comes back.*
+- **It comes back on its own.** The owner has 48 hours after check-out to claim. If they do not — which is almost every stay — the nightly run gives the whole thing back without the guest having to ask anyone.
+- **A claim is a request, not a payment.** The owner says how much and what for, with photographs. The guest reads exactly what was written and either accepts it, which settles it there and then, or asks our team to look into it.
+- **Our team sees both sides.** Settings → Deposit claims puts the owner’s claim and the guest’s answer beside each other with the photographs, and awards anything from nothing to the whole amount. Whatever is not awarded goes straight back.
+- **Cancelling always returns the deposit in full**, whatever the stay itself refunds. There is nothing yet to have damaged.
+- **Settings → Damage deposits** switches the whole thing on or off, sets the claim window and caps what any one listing may hold. Off puts deposits back to cash at the door, and the listing page says so in those words.
+
+### Technical
+- A deposit is not revenue and is kept out of `totalMinor` entirely: it carries no commission and no GST, and never reaches a payout unless a claim is upheld. The card is charged the sum; everything that becomes an invoice line or an earning uses the stay alone.
+- A deposit counts as held only once the money is really captured. On a request that may still be declined, an authorisation is not money anybody is holding.
+- The deposit service decides what happens; the booking service is handed in as the only thing that can move money or write to a guest, so the two do not import in a ring.
+- Claim photographs are uploaded to their own folder, apart from a listing’s gallery, because they are evidence in a dispute.
+- 26 tests cover the arithmetic and the window, holding and the cap, the automatic return, cancellation, and every path a claim can take — including an owner who claims too late, a stranger claiming against someone else’s booking, and a guest trying to answer twice.
+
 ## 0.58.0 — 2026-12-10
 
 ### Prices in a guest’s own currency

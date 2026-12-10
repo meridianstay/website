@@ -30,6 +30,14 @@ export const contentService = {
     }
     if (key === 'homepage') for (const f of ['heroTitle', 'heroHighlight', 'featuredTitle']) if (!value[f]) fields[f] = 'This can’t be empty.'
     if (key === 'announcement' && value.enabled && !value.text) fields.text = 'Write the announcement text.'
+    if (key === 'deposits') {
+      // A window under a day gives an owner no chance to look; one over a fortnight keeps a
+      // guest's money for no good reason. The cap stops a listing asking for a fortune.
+      const hours = Number(value.claimHours)
+      if (hours < 12 || hours > 336) fields.claimHours = 'Give the owner between 12 hours and 14 days to claim.'
+      const max = Number(value.maxAmount)
+      if (max < 0 || max > 200_000) fields.maxAmount = 'Set the most a stay may hold between ₹0 and ₹2,00,000.'
+    }
     if (key === 'signIn' && !value.google && !value.phone) fields.google = 'Keep at least one sign-in method on, or guests and hosts can’t log in.'
     // The picked file's limit. The browser crops and shrinks it first, so what we receive is far smaller
     // than this and stays well under the 4.5 MB body limit our hosting allows.
