@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import {
-  formatDate, formatPrice, formatTime, minutesOf, quoteDayUse, quoteStay, MAX_NIGHTS, REQUEST_HOURS, daysBetween, todayISO,
+  formatDate, formatTime, minutesOf, quoteDayUse, quoteStay, MAX_NIGHTS, REQUEST_HOURS, daysBetween, todayISO,
   type GuestBreakdown, type PropertyDetail,
 } from '@meridian/shared'
 import { api } from '@meridian/shared/client'
@@ -9,7 +9,7 @@ import { DateRangePicker } from './DateRangePicker'
 import { GuestPicker } from './GuestPicker'
 import { PriceBreakdown } from './PriceBreakdown'
 import { bookingQuery, partyLabel } from '../lib/booking'
-import { useT } from '@meridian/ui'
+import { useMoney, useT } from '@meridian/ui'
 
 interface Props {
   property: PropertyDetail
@@ -79,6 +79,7 @@ export function BookingBox({ property, initial }: Props) {
 }
 
 function StayForm({ property, initial, party, guests }: { property: PropertyDetail; initial: Props['initial']; party: GuestBreakdown; guests: React.ReactNode }) {
+  const { price } = useMoney()
   const t = useT()
   const navigate = useNavigate()
   const overlaps = (a: string, b: string) => property.bookedRanges.some((r) => r.checkIn < b && r.checkOut > a)
@@ -104,8 +105,8 @@ function StayForm({ property, initial, party, guests }: { property: PropertyDeta
     <>
       <div className="flex items-baseline justify-between">
         <p>
-          {property.discountPct > 0 && <span className="text-sm text-slate-400 line-through mr-2">{formatPrice(property.price)}</span>}
-          <span className="text-2xl font-extrabold text-slate-900">{formatPrice(property.priceNow)}</span><span className="text-sm text-slate-500"> / night</span>
+          {property.discountPct > 0 && <span className="text-sm text-slate-400 line-through mr-2">{price(property.price)}</span>}
+          <span className="text-2xl font-extrabold text-slate-900">{price(property.priceNow)}</span><span className="text-sm text-slate-500"> / night</span>
         </p>
         {property.reviewCount > 0 && (
           <p className="text-xs font-semibold text-slate-700"><i className="fa-solid fa-star text-brand-yellow-400 mr-1" aria-hidden="true"></i>{property.rating.toFixed(2)} · {property.reviewCount} reviews</p>
@@ -145,6 +146,7 @@ function StayForm({ property, initial, party, guests }: { property: PropertyDeta
 }
 
 function DayOutForm({ property, party, guests }: { property: PropertyDetail; party: GuestBreakdown; guests: React.ReactNode }) {
+  const { price } = useMoney()
   const t = useT()
   const navigate = useNavigate()
   const d = property.dayUseSettings!
@@ -186,10 +188,10 @@ function DayOutForm({ property, party, guests }: { property: PropertyDetail; par
     <>
       <div className="flex items-baseline justify-between">
         <p>
-          {property.dayUseFullPrice && <span className="text-sm text-slate-400 line-through mr-2">{formatPrice(property.dayUseFullPrice)}</span>}
-          <span className="text-2xl font-extrabold text-slate-900">{formatPrice(d.price)}</span><span className="text-sm text-slate-500"> for {d.blockHours} hours</span>
+          {property.dayUseFullPrice && <span className="text-sm text-slate-400 line-through mr-2">{price(property.dayUseFullPrice)}</span>}
+          <span className="text-2xl font-extrabold text-slate-900">{price(d.price)}</span><span className="text-sm text-slate-500"> for {d.blockHours} hours</span>
         </p>
-        {d.extraHourPrice > 0 && <p className="text-xs font-semibold text-slate-600">+{formatPrice(d.extraHourPrice)}/extra hour</p>}
+        {d.extraHourPrice > 0 && <p className="text-xs font-semibold text-slate-600">+{price(d.extraHourPrice)}/extra hour</p>}
       </div>
       <p className="text-xs text-slate-500 -mt-2">Picnics, pool days and parties between {formatTime(d.opensAt)} and {formatTime(d.closesAt)}{property.gatheringCapacity ? `, up to ${property.gatheringCapacity} people` : ''}.</p>
       <div className="border border-slate-300 rounded-2xl divide-y divide-slate-300">
@@ -223,9 +225,9 @@ function DayOutForm({ property, party, guests }: { property: PropertyDetail; par
       </button>
       {quote && (
         <dl className="space-y-2 text-sm text-slate-600 animate-fade-in">
-          <div className="flex justify-between"><dt>{d.blockHours} hours</dt><dd className="tabular-nums">{formatPrice(quote.basePrice)}</dd></div>
-          {quote.extraHours > 0 && <div className="flex justify-between"><dt>{quote.extraHours} extra {quote.extraHours === 1 ? 'hour' : 'hours'} × {formatPrice(d.extraHourPrice)}</dt><dd className="tabular-nums">{formatPrice(quote.extraAmount)}</dd></div>}
-          <div className="flex justify-between font-extrabold text-base text-slate-900 pt-3 border-t border-slate-200"><dt>Total</dt><dd className="tabular-nums">{formatPrice(quote.total)}</dd></div>
+          <div className="flex justify-between"><dt>{d.blockHours} hours</dt><dd className="tabular-nums">{price(quote.basePrice)}</dd></div>
+          {quote.extraHours > 0 && <div className="flex justify-between"><dt>{quote.extraHours} extra {quote.extraHours === 1 ? 'hour' : 'hours'} × {price(d.extraHourPrice)}</dt><dd className="tabular-nums">{price(quote.extraAmount)}</dd></div>}
+          <div className="flex justify-between font-extrabold text-base text-slate-900 pt-3 border-t border-slate-200"><dt>Total</dt><dd className="tabular-nums">{price(quote.total)}</dd></div>
         </dl>
       )}
     </>

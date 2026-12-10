@@ -1,11 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import {
-  formatPrice, formatTime, HOUSE_RULES, withPageDefaults,
+  formatTime, HOUSE_RULES, withPageDefaults,
   type ClientSection, type ClientSiteView, type ClientStay, type PropertyDetail,
 } from '@meridian/shared'
 import { ApiError, api } from '@meridian/shared/client'
-import { ErrorNote, Spinner, useT } from '@meridian/ui'
+import { ErrorNote, Spinner, useMoney, useT } from '@meridian/ui'
 import { BookingBox } from '../components/BookingBox'
 import { PhotoMosaic } from '../components/PhotoMosaic'
 import { ReviewForm } from '../components/ReviewForm'
@@ -170,6 +170,7 @@ function Hero({ site, stay, property, design }: {
   property: PropertyDetail | null
   design: { heroStyle: 'photo' | 'plain' }
 }) {
+  const { price } = useMoney()
   // Starts with the card photo so the first frame is never empty, then fills out once the stay loads.
   const photos = property ? [property.image, ...property.gallery] : stay ? [stay.image] : []
   const [index, setIndex] = useState(0)
@@ -230,7 +231,7 @@ function Hero({ site, stay, property, design }: {
           <a href="#book" className="bg-brand-600 hover:bg-brand-700 text-white font-bold py-3.5 px-8 rounded-full transition">Check availability</a>
           {stay && (
             <span className="text-sm text-white/80">
-              from <span className="font-extrabold text-white text-lg">{formatPrice(stay.priceNow)}</span> a night
+              from <span className="font-extrabold text-white text-lg">{price(stay.priceNow)}</span> a night
             </span>
           )}
         </div>
@@ -300,6 +301,7 @@ function Amenities({ property, section }: { property: PropertyDetail; section: C
 }
 
 function Rules({ property, section }: { property: PropertyDetail; section: ClientSection }) {
+  const { price } = useMoney()
   const rules = HOUSE_RULES.filter((r) => property.houseRules[r.key as keyof typeof property.houseRules])
   if (!rules.length) return null
   return (
@@ -314,7 +316,7 @@ function Rules({ property, section }: { property: PropertyDetail; section: Clien
       </ul>
       <p className="text-sm text-slate-500 mt-4">
         Check-in from {formatTime(property.checkInTime)} · Check-out by {formatTime(property.checkOutTime)}
-        {property.securityDeposit > 0 && <> · Security deposit {formatPrice(property.securityDeposit)}</>}
+        {property.securityDeposit > 0 && <> · Security deposit {price(property.securityDeposit)}</>}
       </p>
     </section>
   )
@@ -418,6 +420,7 @@ const Fact = ({ label, value }: { label: string; value: string }) => (
 
 /** The client's other branches: same business, another town or another property in this one. */
 function Branches({ stays, businessName, section }: { stays: ClientStay[]; businessName: string; section: ClientSection }) {
+  const { price } = useMoney()
   return (
     <section id="branches" className="scroll-mt-24">
       <h2 className="text-2xl font-extrabold text-slate-900">{heading(section, `More from ${businessName}`)}</h2>
@@ -433,7 +436,7 @@ function Branches({ stays, businessName, section }: { stays: ClientStay[]; busin
               <h3 className="font-extrabold text-slate-900 mt-1 line-clamp-1">{s.title}</h3>
               <p className="text-xs text-slate-500 mt-1">{s.maxGuests} guests · {s.beds} bedrooms</p>
               <p className="text-sm font-extrabold text-slate-900 mt-3">
-                {formatPrice(s.priceNow)} <span className="font-medium text-slate-400 text-xs">a night</span>
+                {price(s.priceNow)} <span className="font-medium text-slate-400 text-xs">a night</span>
                 {s.reviewCount > 0 && <span className="float-right text-slate-500 font-semibold"><i className="fa-solid fa-star text-brand-yellow-500 mr-1" aria-hidden="true"></i>{s.rating}</span>}
               </p>
             </div>

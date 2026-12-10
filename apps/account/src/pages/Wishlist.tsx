@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { EmptyState, ErrorNote, PageHeader, Panel, Spinner } from '@meridian/ui'
-import { formatPrice, type PropertySummary } from '@meridian/shared'
+import { EmptyState, ErrorNote, PageHeader, Panel, Spinner, useMoney } from '@meridian/ui'
+import { type PropertySummary } from '@meridian/shared'
 import { api, appLink } from '@meridian/shared/client'
 
 export function Wishlist() {
+  const { price } = useMoney()
   const [saved, setSaved] = useState<PropertySummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -49,7 +50,7 @@ export function Wishlist() {
                   <a href={appLink('website', `/stays/${p.slug}`)} className="after:absolute after:inset-0 hover:underline">{p.title}</a>
                 </h3>
                 <p className="mt-3 font-extrabold text-slate-900">
-                  {formatPrice(p.price)} <span className="text-xs font-normal text-slate-500">/ night</span>
+                  {price(p.price)} <span className="text-xs font-normal text-slate-500">/ night</span>
                 </p>
               </div>
               <button

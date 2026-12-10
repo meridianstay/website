@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { ErrorNote, PageHeader, Panel, Spinner } from '@meridian/ui'
-import { PAYOUT_SCHEDULES, type AnalyticsSettings, type CommissionRates, type IntegrationStatus, type PaymentSettingsView, type PayoutSettings, type PromotionSettings, type ServiceCheck, type SignInSettings, type UploadSettings } from '@meridian/shared'
+import { BASE_CURRENCY, CURRENCIES, PAYOUT_SCHEDULES, ratesAge, type AnalyticsSettings, type CurrencySettings, type CommissionRates, type IntegrationStatus, type PaymentSettingsView, type PayoutSettings, type PromotionSettings, type ServiceCheck, type SignInSettings, type UploadSettings } from '@meridian/shared'
 import { ApiError, adminApi } from '@meridian/shared/client'
 
 const SERVICES: [key: keyof IntegrationStatus['services'], label: string, detail: string][] = [
@@ -96,6 +96,8 @@ export function Settings() {
               <p className="text-xs text-slate-500 mt-1">{PAYOUT_SCHEDULES.find((s) => s.value === payouts.schedule)?.explain}</p>
             </div>
           </SettingsForm>
+
+          <CurrencyPanel />
 
           <Panel title="Client websites &amp; plans">
             <p className="text-sm text-slate-500">
@@ -470,5 +472,114 @@ function DemoPanel() {
         {error && <p role="alert" className="text-xs text-rose-600 font-semibold">{error}</p>}
       </div>
     </Panel>
+  )
+}
+
+
+/**
+ * Guide prices in a visitor's own currency. Nothing here changes what anyone is charged: every
+ * booking, invoice and payout is in rupees. This only decides what a guest reads while choosing.
+ */
+function CurrencyPanel() {
+  const [settings, setSettings] = useState<CurrencySettings | null>(null)
+  const [busy, setBusy] = useState<'refresh' | 'fallback' | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    adminApi.currency().then((r) => setSettings(r.currency)).catch((e) => setError(e.message))
+  }, [])
+
+  if (!settings) return <Panel title="Currency">{error ? <ErrorNote message={error} /> : <Spinner />}</Panel>
+
+  const toggle = (code: string) => setSettings({
+    ...settings,
+    offered: settings.offered.includes(code) ? settings.offered.filter((c) => c !== code) : [...settings.offered, code],
+  })
+
+  const run = async (what: 'refresh' | 'fallback') => {
+    setBusy(what)
+    setError(null)
+    setMessage(null)
+    try {
+      if (what === 'refresh') {
+        const r = await adminApi.refreshRates()
+        setSettings(r.currency)
+        setMessage(r.updated ? `Rates refreshed (${r.detail}).` : `Rates were left as they were — ${r.detail}.`)
+      } else {
+        setSettings((await adminApi.useFallbackRates()).currency)
+        setMessage('Back on the built-in rates.')
+      }
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const age = ratesAge(settings)
+  const others = CURRENCIES.filter((c) => c.code !== BASE_CURRENCY)
+
+  return (
+    <SettingsForm title="Currency" save={async () => setSettings((await adminApi.saveCurrency(settings)).currency)}>
+      <p className="text-sm text-slate-500">
+        A guest from outside India can read prices in their own currency. Every booking is still taken in rupees, and every
+        invoice and payout is in rupees — this only changes the figure on the listing and in the quote, which is labelled
+        as a guide wherever it appears.
+      </p>
+
+      <Toggle
+        label="Offer other currencies" checked={settings.enabled}
+        detail="Off means every price on the website reads in rupees, as it did before."
+        onChange={(enabled) => setSettings({ ...settings, enabled })}
+      />
+
+      <div>
+        <p className="block text-xs font-bold uppercase text-slate-500 mb-2">Offered in the picker</p>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {others.map((c) => (
+            <label key={c.code} className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm cursor-pointer">
+              <input type="checkbox" checked={settings.offered.includes(c.code)} onChange={() => toggle(c.code)} className="accent-brand-600" />
+              <span className="font-semibold text-slate-800">{c.code}</span>
+              <span className="text-slate-400 text-xs truncate">{c.symbol.trim()}</span>
+            </label>
+          ))}
+        </div>
+        <p className="text-xs text-slate-400 mt-1">Rupees are always offered, whatever is ticked here.</p>
+      </div>
+
+      <PercentField
+        id="currency-margin" label="Margin on the rate" value={settings.marginPct}
+        detail="Added to the market rate before a guide price is shown. A card charged abroad costs a little more than the market rate, so a guide without a margin always reads lower than the guest's statement. 2% is about right; the most allowed is 10%."
+        onChange={(marginPct) => setSettings({ ...settings, marginPct })}
+      />
+
+      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+        <p className="text-xs font-bold uppercase text-slate-500">Exchange rates</p>
+        <p className="text-sm text-slate-700 mt-1">
+          {settings.ratesSource === 'live'
+            ? `Fetched ${age ?? 'recently'} from the rate service.`
+            : 'Using the built-in table, which ships with the release and goes stale.'}
+          {' '}Refreshed once a day by the nightly job.
+        </p>
+        <p className="text-xs text-slate-500 mt-2 tabular-nums">
+          {others.filter((c) => settings.rates[c.code]).map((c) => `1 ₹ = ${settings.rates[c.code]} ${c.code}`).slice(0, 4).join(' · ')}
+        </p>
+        <div className="flex flex-wrap gap-2 mt-3">
+          <button type="button" onClick={() => run('refresh')} disabled={!!busy}
+            className="bg-slate-900 disabled:bg-slate-400 text-white text-xs font-bold py-2 px-4 rounded-xl">
+            {busy === 'refresh' ? 'Fetching…' : 'Refresh now'}
+          </button>
+          {settings.ratesSource === 'live' && (
+            <button type="button" onClick={() => run('fallback')} disabled={!!busy}
+              className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold py-2 px-4 rounded-xl">
+              {busy === 'fallback' ? 'Resetting…' : 'Use built-in rates'}
+            </button>
+          )}
+        </div>
+        {message && <p role="status" className="text-xs font-semibold text-brand-700 mt-2">{message}</p>}
+        {error && <p role="alert" className="text-xs font-semibold text-rose-600 mt-2">{error}</p>}
+      </div>
+    </SettingsForm>
   )
 }

@@ -2,6 +2,23 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.58.0 — 2026-12-10
+
+### Prices in a guest’s own currency
+Every price on the site read in rupees, and the currency button in the header said so and offered nothing else. A traveller in Dubai or London had to open a converter to find out what a stay cost.
+
+- **The currency picker works.** Eight currencies out of the box — dollars, euros, pounds, dirhams, riyals, Singapore and Australian dollars alongside rupees — and the choice is remembered in that browser.
+- **Listings, search, the map pins, the stay page and the quote** all read in the chosen currency. So does a client’s own website, which gets the same picker in its header.
+- **Anywhere money actually moves stays in rupees.** The amount on the Pay button, the booking confirmation, the invoice, Trips, Payments, host earnings and payouts are the figures that leave and reach a bank account, and converting those would be a lie. Where a quote is converted, the rupee total is spelled out under it: *You will be charged ₹37,500.*
+- **A guide price says how old it is.** The rates are fetched once a day; the picker says when, and calls the converted figures a guide rather than a price.
+- **Settings → Currency** chooses which currencies are offered and the margin added to the market rate — a card charged abroad costs a little more than the mid-market rate, so a guide without a margin always reads lower than the guest’s statement. It can be switched off entirely, which puts the whole site back in rupees.
+
+### Technical
+- Rates come from a public service with no key, refreshed by the nightly job. A refresh that fails keeps the rates already stored rather than replacing them with the built-in table: yesterday’s rate is a better guide than a year-old one, and the guest is already told how old it is.
+- A development machine and the test run never call the rate service, so an offline laptop does not wait out the timeout on every run and no test depends on somebody else’s uptime.
+- A rate service answering in a shape we do not recognise, or with fewer than four usable rates, is refused whole rather than read in part.
+- 22 tests cover the conversion and rounding, the fallbacks, the margin, reading the service’s answer, and what happens to a currency code arriving from a query string.
+
 ## 0.57.0 — 2026-12-09
 
 ### Reviews belong on the client’s own website

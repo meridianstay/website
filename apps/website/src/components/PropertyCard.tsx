@@ -1,9 +1,9 @@
 import { Link } from 'react-router'
-import { fallbackImage, formatPrice, type PropertySummary } from '@meridian/shared'
+import { fallbackImage, type PropertySummary } from '@meridian/shared'
 import { api } from '@meridian/shared/client'
 import { useWishlist } from '../lib/wishlist'
 import { usePlace } from '../lib/place'
-import { useT } from '@meridian/ui'
+import { useMoney, useT } from '@meridian/ui'
 
 interface Props {
   property: PropertySummary
@@ -18,6 +18,7 @@ interface Props {
 
 export function PropertyCard({ property, linkSearch = '', onHover, index = 0, promotionId }: Props) {
   const t = useT()
+  const { price } = useMoney()
   const { has, toggle } = useWishlist()
   const { place, distanceTo } = usePlace()
   const saved = has(property.id)
@@ -104,18 +105,18 @@ export function PropertyCard({ property, linkSearch = '', onHover, index = 0, pr
           <div>
             {property.overnight ? (
               <>
-                {property.discountPct > 0 && <span className="text-xs text-slate-400 line-through mr-1.5">{formatPrice(property.price)}</span>}
-                <span className="text-xl font-extrabold text-slate-900">{formatPrice(property.priceNow)}</span>
+                {property.discountPct > 0 && <span className="text-xs text-slate-400 line-through mr-1.5">{price(property.price)}</span>}
+                <span className="text-xl font-extrabold text-slate-900">{price(property.priceNow)}</span>
                 <span className="text-xs text-slate-500"> / night</span>
               </>
             ) : property.dayUse && (
               <>
-                <span className="text-xl font-extrabold text-slate-900">{formatPrice(property.dayUse.price)}</span>
+                <span className="text-xl font-extrabold text-slate-900">{price(property.dayUse.price)}</span>
                 <span className="text-xs text-slate-500"> for {property.dayUse.blockHours}h</span>
               </>
             )}
             {property.overnight && property.dayUse && (
-              <span className="block text-[11px] font-semibold text-brand-yellow-600"><i className="fa-solid fa-sun mr-1" aria-hidden="true"></i>Day out {formatPrice(property.dayUse.price)} for {property.dayUse.blockHours}h</span>
+              <span className="block text-[11px] font-semibold text-brand-yellow-600"><i className="fa-solid fa-sun mr-1" aria-hidden="true"></i>Day out {price(property.dayUse.price)} for {property.dayUse.blockHours}h</span>
             )}
           </div>
           <span aria-hidden="true" className="bg-brand-50 group-hover:bg-brand-100 text-brand-700 text-xs font-bold py-2.5 px-4 rounded-xl transition">

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { EmptyState, ErrorNote, PageHeader, Panel, Spinner, StatusBadge, useAuth } from '@meridian/ui'
+import { EmptyState, ErrorNote, PageHeader, Panel, Spinner, StatusBadge, useAuth, useMoney } from '@meridian/ui'
 import { bookingPaid, bookingWhen, formatDate, formatPrice, todayISO, type BookingDetail, type PropertySummary } from '@meridian/shared'
 import { api, appLink } from '@meridian/shared/client'
 
@@ -12,6 +12,7 @@ const OPEN = ['Confirmed', 'Requested', 'AwaitingPayment']
 
 export function Overview() {
   const { user } = useAuth()
+  const { price } = useMoney()
   const [data, setData] = useState<{ bookings: BookingDetail[]; saved: PropertySummary[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -170,7 +171,7 @@ export function Overview() {
                     <a href={appLink('website', `/stays/${p.slug}`)} className="block group">
                       <img src={p.image} alt="" className="w-full h-20 rounded-xl object-cover" />
                       <p className="text-xs font-bold text-slate-900 mt-1.5 truncate group-hover:underline">{p.title}</p>
-                      <p className="text-[11px] text-slate-500 tabular-nums">{formatPrice(p.price)} / night</p>
+                      <p className="text-[11px] text-slate-500 tabular-nums">{price(p.price)} / night</p>
                     </a>
                   </li>
                 ))}

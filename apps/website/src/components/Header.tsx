@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
-import { LanguagePicker, Logo, useT } from '@meridian/ui'
+import { CurrencyPicker, LanguagePicker, Logo, useT } from '@meridian/ui'
 import { formatDate } from '@meridian/shared'
 import { appLink } from '@meridian/shared/client'
 import { guestLabel, readSearch } from '../lib/search'
@@ -107,13 +107,7 @@ export function Header() {
       <Modal open={regionOpen} onClose={() => setRegionOpen(false)} title={t('nav.languageAndCurrency')}>
         <div className="space-y-6 text-sm">
           <LanguagePicker onPicked={() => setRegionOpen(false)} />
-          <div>
-            <p className="text-xs font-bold uppercase text-slate-500 mb-2">{t('nav.currency')}</p>
-            <div className="border-2 border-brand-500 bg-brand-50/60 rounded-2xl p-3 font-semibold text-slate-900 flex items-center justify-between">
-              Indian rupee (₹) <i className="fa-solid fa-check text-brand-600" aria-hidden="true"></i>
-            </div>
-            <p className="text-slate-500 mt-2 text-xs">{t('lang.pricesInRupees')}</p>
-          </div>
+          <CurrencyPicker onPicked={() => setRegionOpen(false)} />
         </div>
       </Modal>
     </header>

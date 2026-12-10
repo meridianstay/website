@@ -9,6 +9,7 @@ import { defaultServerSettings, type ServerSettings } from './server'
 import { defaultSubscriptionSettings, type SubscriptionSettings } from './subscription'
 import { defaultGstSettings, type GstSettings } from './gst'
 import { defaultAnalytics, type AnalyticsSettings } from './analytics'
+import { defaultCurrencySettings, type CurrencySettings } from './currency'
 // Default website content. The API copies it into the database on first start; after that
 // the admin control center edits it. Legal pages start as drafts for a lawyer to review.
 
@@ -69,6 +70,11 @@ export interface SiteSettings {
   notifications: NotificationSettings
   /** Which languages the picker offers, and what a new visitor gets. */
   languages: LanguageSettings
+  /**
+   * Guide prices in a visitor's own currency. Every figure is still stored, charged, invoiced and
+   * paid out in rupees; this only changes what a guest reads while deciding.
+   */
+  currency: CurrencySettings
   /** The colour palette every app uses. */
   theme: ThemeSettings
   branding: BrandingSettings
@@ -112,6 +118,7 @@ export const defaultSiteSettings: SiteSettings = {
   payouts: { ...defaultPayouts },
   notifications: structuredClone(defaultNotifications),
   languages: structuredClone(defaultLanguages),
+  currency: structuredClone(defaultCurrencySettings),
   theme: { ...defaultTheme },
   branding: structuredClone(defaultBranding),
   bottomNav: structuredClone(defaultBottomNav),

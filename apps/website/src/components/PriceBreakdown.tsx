@@ -1,4 +1,5 @@
-import { formatPrice, type Quote } from '@meridian/shared'
+import { type Quote } from '@meridian/shared'
+import { useMoney } from '@meridian/ui'
 
 type Priced = Pick<Quote, 'nights' | 'pricePerNight' | 'baseAmount' | 'extraGuestAmount' | 'serviceFee' | 'total'> & { extraGuests?: number; kind?: 'stay' | 'dayuse'; hours?: number | null }
 
@@ -7,45 +8,53 @@ type Priced = Pick<Quote, 'nights' | 'pricePerNight' | 'baseAmount' | 'extraGues
  * (as saved bookings do), otherwise it's subtracted here.
  */
 export function PriceBreakdown({ quote, discount, net = false }: { quote: Priced; discount?: { label: string; amount: number }; net?: boolean }) {
+  const { price, rupees, converting } = useMoney()
   const total = net ? quote.total : quote.total - (discount?.amount ?? 0)
+  // Reading a quote in your own currency is the whole point; being charged a number you never saw
+  // is not. Where the figures are converted, the rupee total is spelled out under them.
+  const charged = converting && (
+    <p className="text-xs text-slate-500 pt-1">You will be charged {rupees(total)}.</p>
+  )
   if (quote.kind === 'dayuse') {
     return (
       <dl className="space-y-2 text-sm text-slate-600">
-        <div className="flex justify-between"><dt>Day out{quote.hours ? ` · ${quote.hours} hours` : ''}</dt><dd className="tabular-nums">{formatPrice(quote.baseAmount)}</dd></div>
-        {quote.extraGuestAmount > 0 && <div className="flex justify-between"><dt>Extra hours</dt><dd className="tabular-nums">{formatPrice(quote.extraGuestAmount)}</dd></div>}
-        {discount && <div className="flex justify-between text-brand-700 font-semibold"><dt>{discount.label}</dt><dd className="tabular-nums">−{formatPrice(discount.amount)}</dd></div>}
-        <div className="flex justify-between font-extrabold text-base text-slate-900 pt-3 border-t border-slate-200"><dt>Total</dt><dd className="tabular-nums">{formatPrice(total)}</dd></div>
+        <div className="flex justify-between"><dt>Day out{quote.hours ? ` · ${quote.hours} hours` : ''}</dt><dd className="tabular-nums">{price(quote.baseAmount)}</dd></div>
+        {quote.extraGuestAmount > 0 && <div className="flex justify-between"><dt>Extra hours</dt><dd className="tabular-nums">{price(quote.extraGuestAmount)}</dd></div>}
+        {discount && <div className="flex justify-between text-brand-700 font-semibold"><dt>{discount.label}</dt><dd className="tabular-nums">−{price(discount.amount)}</dd></div>}
+        <div className="flex justify-between font-extrabold text-base text-slate-900 pt-3 border-t border-slate-200"><dt>Total</dt><dd className="tabular-nums">{price(total)}</dd></div>
+        {charged}
       </dl>
     )
   }
   return (
     <dl className="space-y-2 text-sm text-slate-600">
       <div className="flex justify-between">
-        <dt>{formatPrice(quote.pricePerNight)} × {quote.nights} {quote.nights === 1 ? 'night' : 'nights'}</dt>
-        <dd className="tabular-nums">{formatPrice(quote.baseAmount)}</dd>
+        <dt>{price(quote.pricePerNight)} × {quote.nights} {quote.nights === 1 ? 'night' : 'nights'}</dt>
+        <dd className="tabular-nums">{price(quote.baseAmount)}</dd>
       </div>
       {quote.extraGuestAmount > 0 && (
         <div className="flex justify-between">
           <dt>Extra guests{quote.extraGuests ? ` (${quote.extraGuests} × 15%)` : ''}</dt>
-          <dd className="tabular-nums">{formatPrice(quote.extraGuestAmount)}</dd>
+          <dd className="tabular-nums">{price(quote.extraGuestAmount)}</dd>
         </div>
       )}
       {quote.serviceFee > 0 && (
         <div className="flex justify-between">
           <dt>Service fee</dt>
-          <dd className="tabular-nums">{formatPrice(quote.serviceFee)}</dd>
+          <dd className="tabular-nums">{price(quote.serviceFee)}</dd>
         </div>
       )}
       {discount && (
         <div className="flex justify-between text-brand-700 font-semibold">
           <dt>{discount.label}</dt>
-          <dd className="tabular-nums">−{formatPrice(discount.amount)}</dd>
+          <dd className="tabular-nums">−{price(discount.amount)}</dd>
         </div>
       )}
       <div className="flex justify-between font-extrabold text-base text-slate-900 pt-3 border-t border-slate-200">
         <dt>Total</dt>
-        <dd className="tabular-nums">{formatPrice(total)}</dd>
+        <dd className="tabular-nums">{price(total)}</dd>
       </div>
+      {charged}
     </dl>
   )
 }

@@ -7,6 +7,7 @@ import { subscriptionService } from './subscriptions'
 import { calendarSyncService } from './calendarSync'
 import { analyticsService } from './analytics'
 import { payoutService } from './payouts'
+import { currencyService } from './currency'
 import { AppError } from '../http/errors'
 
 // The work that happens on a clock rather than because someone did something. The hosting calls
@@ -19,7 +20,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 const JOBS: Record<string, () => Promise<{ result: Record<string, unknown>; summary: string }>> = {
   async daily() {
-    const [messages, schedule, pushed, subs, swept, payouts] = await Promise.all([
+    const [messages, schedule, pushed, subs, swept, payouts, rates] = await Promise.all([
       bookingService.sendDailyMessages(),
       campaignService.refreshSchedule(),
       pushService.sendDueCampaigns(),
@@ -28,6 +29,9 @@ const JOBS: Record<string, () => Promise<{ result: Record<string, unknown>; summ
       // RazorpayX queues a transfer and settles it later, so what `send` replied is rarely the end
       // of the story. This is what moves a payout from Processing to Paid.
       payoutService.reconcile(),
+      // Guide prices in other currencies. A failed fetch keeps yesterday's rates rather than
+      // blanking them, so this never stops the rest of the run.
+      currencyService.refresh().catch((err) => ({ updated: false, skipped: false, source: 'fallback' as const, detail: (err as Error).message })),
     ])
     // Only what actually happened is worth reporting: a run that did nothing should say so plainly
     // rather than listing five zeroes.
@@ -42,9 +46,12 @@ const JOBS: Record<string, () => Promise<{ result: Record<string, unknown>; summ
       swept.forgotten && `${swept.forgotten} ${swept.forgotten === 1 ? 'day' : 'days'} of visit counts forgotten`,
       payouts.paid && `${payouts.paid} ${payouts.paid === 1 ? 'payout' : 'payouts'} reached their bank`,
       payouts.failed && `${payouts.failed} ${payouts.failed === 1 ? 'payout' : 'payouts'} came back`,
+      // A refresh that worked is the normal case, and so is a deployment that never calls the
+      // rate service at all; only a real failure is worth a line.
+      !rates.updated && !rates.skipped && `exchange rates not refreshed: ${rates.detail}`,
     ].filter(Boolean)
     return {
-      result: { ...messages, campaigns: { ...schedule, ...pushed }, subscriptions: subs, analytics: swept, payouts },
+      result: { ...messages, campaigns: { ...schedule, ...pushed }, subscriptions: subs, analytics: swept, payouts, rates },
       summary: parts.length ? parts.join(', ') : 'nothing was due',
     }
   },

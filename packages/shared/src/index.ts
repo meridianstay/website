@@ -1,6 +1,7 @@
 export * from './types'
 export * from './api-types'
 export * from './content'
+export * from './currency'
 export * from './dates'
 export * from './images'
 export * from './pricing'

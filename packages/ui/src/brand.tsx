@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { defaultBranding, defaultFooter, defaultLanguages, defaultPublicSite, defaultTheme, setFallbackImage, themeVariables, withBrandingDefaults, type AppBrand, type BrandApp, type BrandingSettings, type FooterSettings, type PublicSite } from '@meridian/shared'
 import { api } from '@meridian/shared/client'
 import { LanguageProvider } from './i18n'
+import { MoneyProvider } from './money'
 
 // The logo, the palette, the footer credit and the language, all from one settings fetch. The words
 // in those settings are written in the control centre, so the fetch asks for the visitor's language
@@ -75,6 +76,9 @@ export function BrandProvider({ app, children }: { app: BrandApp; children: Reac
   const [site, setSite] = useState<PublicSite>(defaultPublicSite)
   // The control centre is a staff tool and stays in English, so it never asks for a translation.
   const translated = app !== 'admin'
+  // Guide prices are for people choosing a stay. The host and admin portals deal in the money that
+  // actually moved — earnings, payouts, invoices, tax — and those are rupees and nothing else.
+  const priced = app === 'website' || app === 'account'
   const [lang, setLang] = useState(() => (translated ? guessLanguage() : 'en'))
 
   useEffect(() => {
@@ -98,7 +102,9 @@ export function BrandProvider({ app, children }: { app: BrandApp; children: Reac
       <BrandContext.Provider value={withBrandingDefaults(site.branding).apps[app]}>
         <CreditContext.Provider value={site.footer?.credit ?? defaultFooter.credit}>
           <LanguageProvider settings={site.languages ?? defaultLanguages} enabled={translated} onLanguage={onLanguage}>
-            {children}
+            <MoneyProvider settings={site.currency} enabled={priced}>
+              {children}
+            </MoneyProvider>
           </LanguageProvider>
         </CreditContext.Provider>
       </BrandContext.Provider>

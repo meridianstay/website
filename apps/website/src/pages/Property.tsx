@@ -3,9 +3,9 @@ import { countVisit } from '../lib/analytics'
 import { AskTheOwner } from '../components/AskTheOwner'
 import { seenListings } from '../lib/useVisitCounter'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { embedUrl, formatDate, formatPrice, formatTime, HOUSE_RULES, isPlayableVideo, propertyCode, REQUEST_HOURS, type PropertyDetail, type RatingBreakdown } from '@meridian/shared'
+import { embedUrl, formatDate, formatTime, HOUSE_RULES, isPlayableVideo, propertyCode, REQUEST_HOURS, type PropertyDetail, type RatingBreakdown } from '@meridian/shared'
 import { ApiError, api } from '@meridian/shared/client'
-import { Avatar, ErrorNote, Spinner, useT } from '@meridian/ui'
+import { Avatar, ErrorNote, Spinner, useMoney, useT } from '@meridian/ui'
 import { BookingBox } from '../components/BookingBox'
 import { PropertyCard } from '../components/PropertyCard'
 import { Modal } from '../components/Modal'
@@ -20,6 +20,7 @@ const PropertyMap = lazy(() => import('../components/PropertyMap'))
 
 export function Property() {
   const t = useT()
+  const { price } = useMoney()
   const { slug = '' } = useParams()
   const [params] = useSearchParams()
   const [property, setProperty] = useState<PropertyDetail | null>(null)
@@ -256,8 +257,8 @@ export function Property() {
             <section className="pt-8 border-t border-slate-200">
               <h2 className="text-lg font-bold text-slate-900 mb-1"><i className="fa-solid fa-sun text-brand-yellow-500 mr-2" aria-hidden="true"></i>{t('search.dayUse')}</h2>
               <p className="text-sm text-slate-600 max-w-prose">
-                Book the property for a picnic, pool day or celebration: {formatPrice(property.dayUseSettings.price)} for {property.dayUseSettings.blockHours} hours
-                {property.dayUseSettings.extraHourPrice > 0 && <>, then {formatPrice(property.dayUseSettings.extraHourPrice)} for each extra hour</>}, any time between {formatTime(property.dayUseSettings.opensAt)} and {formatTime(property.dayUseSettings.closesAt)}
+                Book the property for a picnic, pool day or celebration: {price(property.dayUseSettings.price)} for {property.dayUseSettings.blockHours} hours
+                {property.dayUseSettings.extraHourPrice > 0 && <>, then {price(property.dayUseSettings.extraHourPrice)} for each extra hour</>}, any time between {formatTime(property.dayUseSettings.opensAt)} and {formatTime(property.dayUseSettings.closesAt)}
                 {property.gatheringCapacity ? `, for up to ${property.gatheringCapacity} people` : ''}.
               </p>
             </section>
@@ -288,7 +289,7 @@ export function Property() {
             {property.securityDeposit > 0 && (
               <div className="mt-4 flex items-start gap-3 bg-amber-50 border border-amber-100 rounded-2xl p-4 max-w-prose">
                 <i className="fa-solid fa-shield-halved text-amber-600 mt-0.5" aria-hidden="true"></i>
-                <p className="text-sm text-slate-700"><span className="font-bold">Refundable security deposit: {formatPrice(property.securityDeposit)}.</span> {t('stay.depositNote')}</p>
+                <p className="text-sm text-slate-700"><span className="font-bold">Refundable security deposit: {price(property.securityDeposit)}.</span> {t('stay.depositNote')}</p>
               </div>
             )}
           </section>
@@ -360,9 +361,9 @@ export function Property() {
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 px-5 py-3 flex items-center justify-between gap-4">
         <div className="min-w-0">
           {property.overnight ? (
-            <p className="font-extrabold text-slate-900 truncate">{formatPrice(property.price)}<span className="text-xs font-normal text-slate-500"> / night</span></p>
+            <p className="font-extrabold text-slate-900 truncate">{price(property.price)}<span className="text-xs font-normal text-slate-500"> / night</span></p>
           ) : property.dayUseSettings && (
-            <p className="font-extrabold text-slate-900 truncate">{formatPrice(property.dayUseSettings.price)}<span className="text-xs font-normal text-slate-500"> for {property.dayUseSettings.blockHours}h</span></p>
+            <p className="font-extrabold text-slate-900 truncate">{price(property.dayUseSettings.price)}<span className="text-xs font-normal text-slate-500"> for {property.dayUseSettings.blockHours}h</span></p>
           )}
           <p className="text-[11px] text-slate-500 truncate">
             {property.management === 'managed' ? t('stay.instantBook') : t('stay.hostReplies', { hours: REQUEST_HOURS })}

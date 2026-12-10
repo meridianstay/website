@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
-import { LogoMark, useBrand } from '@meridian/ui'
+import { CurrencyPicker, LogoMark, useBrand, useMoney } from '@meridian/ui'
 import type { ClientSiteView } from '@meridian/shared'
 import { AccountMenu } from '../AccountMenu'
+import { Modal } from '../Modal'
 
 // The client's own header: their logo at the size BookYourGetaway's own wears on the marketplace, and
 // BookYourGetaway alongside it in small print. The client is who the visitor came to see; BookYourGetaway is who
@@ -39,6 +41,8 @@ export function AssociationLockup({ site, stacked = false }: { site: ClientSiteV
 }
 
 export function ClientHeader({ site }: { site: ClientSiteView }) {
+  const { code, currencies } = useMoney()
+  const [currencyOpen, setCurrencyOpen] = useState(false)
   const sections: [href: string, label: string][] = [
     ['#stay', 'The stay'],
     ...(site.stays.length > 1 ? ([['#branches', 'Our stays']] as [string, string][]) : []),
@@ -59,10 +63,21 @@ export function ClientHeader({ site }: { site: ClientSiteView }) {
           ))}
         </nav>
         <div className="flex items-center gap-2 shrink-0">
+          {/* A client selling to guests abroad gets the same picker the marketplace has. */}
+          {currencies.length > 1 && (
+            <button type="button" onClick={() => setCurrencyOpen(true)} aria-label="Choose your currency"
+              className="hidden sm:flex h-10 px-3 rounded-full hover:bg-slate-100 items-center justify-center text-[13px] font-bold text-slate-600 transition">
+              {code}
+            </button>
+          )}
           <a href="#book" className="hidden sm:inline-flex bg-brand-600 hover:bg-brand-700 text-white font-bold text-[13px] py-2.5 px-5 rounded-full transition">Book now</a>
           <AccountMenu />
         </div>
       </div>
+
+      <Modal open={currencyOpen} onClose={() => setCurrencyOpen(false)} title="Currency">
+        <CurrencyPicker onPicked={() => setCurrencyOpen(false)} />
+      </Modal>
     </header>
   )
 }

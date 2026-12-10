@@ -3,6 +3,7 @@ import type {
   DbBrowseResult, DbRow, DbTableSummary, IntegrationStatus, SignInPortal,
   HostBooking, HostCalendar, HostListing, HostReview, HostStats, ListingInput, Me, MyReview, PaymentMethod, PaymentRequest, PaymentSettingsView, Place, PropertyDetail, PropertySummary, SearchQuery,
 } from '../api-types'
+import type { CurrencySettings } from '../currency'
 import type { ListingStatus, UserRole } from '../types'
 import type { AnnouncementSettings, ContentPage, HomepageSettings, PublicSite, SignInSettings, SiteSettings, UploadSettings } from '../content'
 import type { CommissionRates, Management } from '../pricing'
@@ -322,6 +323,15 @@ export const adminApi = {
   setMessageStatus: (id: number, status: 'new' | 'read' | 'closed') => request<void>(`/admin/messages/${id}`, { method: 'PATCH', json: { status } }),
 
   settings: () => request<SiteSettings>('/admin/settings'),
+
+  /** Guide prices in other currencies: which are offered, the margin, and the exchange rates. */
+  currency: () => request<{ currency: CurrencySettings }>('/admin/currency'),
+  saveCurrency: (value: Partial<CurrencySettings>) =>
+    request<{ currency: CurrencySettings }>('/admin/currency', { method: 'PUT', json: value }),
+  /** Fetches today's rates now rather than waiting for the nightly run. */
+  refreshRates: () => request<{ updated: boolean; source: 'live' | 'fallback'; detail: string; currency: CurrencySettings }>(
+    '/admin/currency/refresh', { method: 'POST' }),
+  useFallbackRates: () => request<{ currency: CurrencySettings }>('/admin/currency/fallback', { method: 'POST' }),
   saveHomepage: (value: HomepageSettings) => request<void>('/admin/settings/homepage', { method: 'PUT', json: value }),
   saveAnnouncement: (value: AnnouncementSettings) => request<void>('/admin/settings/announcement', { method: 'PUT', json: value }),
   saveSignIn: (value: SignInSettings) => request<void>('/admin/settings/signIn', { method: 'PUT', json: value }),

@@ -17,6 +17,7 @@ import { demoResetAllowed, resetDemo } from '../store/resetDemo'
 import { adminService } from '../services/admin'
 import { contentService } from '../services/content'
 import { reviewService } from '../services/reviews'
+import { currencyService } from '../services/currency'
 import { explorerService } from '../services/explorer'
 import { serverService } from '../services/server'
 import { runJob } from '../services/jobs'
@@ -191,6 +192,16 @@ adminRoutes.put('/admin/settings/:key', async (c) => {
   const key = c.req.param('key')
   return c.json({ [key]: await contentService.saveSetting(admin(c), key, await body(c)) })
 })
+// ─── Guide prices in other currencies ────────────────────────────────────────
+adminRoutes.get('/admin/currency', async (c) => c.json({ currency: await currencyService.settings() }))
+adminRoutes.put('/admin/currency', async (c) => c.json({ currency: await currencyService.save(admin(c), await body(c)) }))
+/** Fetches today's rates now rather than waiting for the nightly run. */
+adminRoutes.post('/admin/currency/refresh', async (c) => {
+  const result = await currencyService.refresh(admin(c))
+  return c.json({ ...result, currency: await currencyService.settings() })
+})
+adminRoutes.post('/admin/currency/fallback', async (c) => c.json({ currency: await currencyService.useFallback(admin(c)) }))
+
 adminRoutes.get('/admin/homepage', async (c) => c.json({ layout: await homepageService.layout() }))
 adminRoutes.put('/admin/homepage', async (c) => c.json({ layout: await homepageService.save(admin(c), await body(c)) }))
 /** Which stays a "Stays" section would show, for the editor's preview. */
