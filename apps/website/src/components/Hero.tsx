@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import type { HeroSettings, HeroSlide } from '@meridian/shared'
 import { SearchForm } from './SearchForm'
+import { useOwnPageSearch } from '../lib/pageSearch'
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -12,6 +13,8 @@ export function Hero({ hero }: { hero: HeroSettings }) {
   const [paused, setPaused] = useState(false)
   const count = slides.length
   const current = slides[Math.min(index, count - 1)] ?? slides[0]
+  // While this panel is on screen the header drops its own search pill.
+  useOwnPageSearch(hero.showSearch)
 
   useEffect(() => {
     if (count < 2 || paused || reducedMotion()) return
@@ -28,7 +31,8 @@ export function Hero({ hero }: { hero: HeroSettings }) {
 
   return (
     <section
-      className="relative bg-slate-900 text-white py-28 lg:py-32"
+      // Exactly one screenful with the header, with room made for the floating bar on phones.
+      className="relative bg-slate-900 text-white h-screen-below-header flex flex-col justify-center hero-pad"
       aria-roledescription={count > 1 ? 'carousel' : undefined}
       aria-label="Featured"
       onMouseEnter={() => setPaused(true)}
@@ -44,15 +48,15 @@ export function Hero({ hero }: { hero: HeroSettings }) {
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/50 to-slate-900/30"></div>
       </div>
 
-      <div className="relative max-w-[1180px] mx-auto px-5 text-center">
+      <div className="relative w-full max-w-[1180px] mx-auto px-5 text-center">
         <SlideText key={index} slide={current} />
         {hero.showSearch && (
-          <div className="animate-fade-up [animation-delay:240ms] relative z-20 mt-10">
+          <div className="animate-fade-up [animation-delay:240ms] relative z-20 mt-6 sm:mt-10">
             <SearchForm />
           </div>
         )}
         {count > 1 && (
-          <div className="mt-8 flex items-center justify-center gap-3">
+          <div className="hidden sm:flex mt-8 items-center justify-center gap-3">
             <button type="button" aria-label="Previous slide" onClick={() => setIndex((index - 1 + count) % count)} className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center">
               <i className="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
             </button>
@@ -78,17 +82,17 @@ function SlideText({ slide }: { slide: HeroSlide }) {
   return (
     <div aria-live="polite">
       {slide.badge && (
-        <span className="animate-fade-up inline-flex items-center bg-brand-yellow-500/20 border border-brand-yellow-400/40 text-brand-yellow-400 px-4 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider mb-7">
+        <span className="animate-fade-up inline-flex items-center bg-brand-yellow-500/20 border border-brand-yellow-400/40 text-brand-yellow-400 px-4 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider mb-4 sm:mb-7">
           <i className="fa-solid fa-crown mr-2" aria-hidden="true"></i> {slide.badge}
         </span>
       )}
-      <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight max-w-3xl mx-auto leading-[1.08] mb-6 animate-fade-up [animation-delay:80ms]">
+      <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight max-w-3xl mx-auto leading-[1.08] mb-4 sm:mb-6 animate-fade-up [animation-delay:80ms]">
         {slide.title}{' '}
         {slide.highlight && <span className="bg-gradient-to-r from-brand-yellow-400 to-brand-500 bg-clip-text text-transparent">{slide.highlight}</span>}
       </h1>
       {slide.subtitle && <p className="text-base sm:text-lg text-slate-300 max-w-xl mx-auto font-light animate-fade-up [animation-delay:160ms]">{slide.subtitle}</p>}
       {slide.buttonLabel && slide.buttonUrl && (
-        <div className="mt-7 animate-fade-up [animation-delay:200ms]">
+        <div className="mt-5 sm:mt-7 animate-fade-up [animation-delay:200ms]">
           {external
             ? <a href={slide.buttonUrl} className={button}>{slide.buttonLabel}<i className="fa-solid fa-arrow-right text-xs" aria-hidden="true"></i></a>
             : <Link to={slide.buttonUrl} className={button}>{slide.buttonLabel}<i className="fa-solid fa-arrow-right text-xs" aria-hidden="true"></i></Link>}

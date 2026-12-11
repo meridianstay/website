@@ -16,6 +16,43 @@ body {
   outline-offset: 2px;
 }
 
+/*
+ * A hero that fills whatever the header leaves of the screen, so the header and the hero together
+ * are exactly one screenful and the next section starts below the fold.
+ *
+ * `--chrome` is the measured height of the announcement bar plus the header (Layout publishes it);
+ * the fallback covers the first paint before that measurement lands. `svh` is the viewport with the
+ * phone's address bar showing, so the fold stays put whether or not the bar is retracted — `dvh`
+ * would resize the picture under the reader's thumb as they scroll. The `vh` line above it is for
+ * browsers that have never heard of `svh`.
+ */
+.h-screen-below-header {
+  min-height: calc(100vh - var(--chrome, 80px));
+  min-height: calc(100svh - var(--chrome, 80px));
+}
+
+/*
+ * The hero's breathing room, which has to give way before the content does. A 1280×720 laptop
+ * leaves the hero 599px and the slide itself wants 492 of them, so generous padding there would
+ * push the search form off the bottom of the screen; it opens up only once the screen is tall
+ * enough to spare it. Height decides this, not width — a wide window can still be short.
+ *
+ * Below `lg` the navigation bar floats over the bottom of the page, so the padding also keeps the
+ * slide's dots and the search form clear of it. The picture still runs under it, which is the point.
+ */
+.hero-pad {
+  --hero-pad: 2.5rem;
+  --hero-bar: 0px;
+  padding-top: var(--hero-pad);
+  padding-bottom: calc(var(--hero-pad) + var(--hero-bar));
+}
+@media (max-width: 1023px) {
+  .hero-pad { --hero-bar: calc(4rem + env(safe-area-inset-bottom, 0px)); }
+}
+@media (min-height: 820px) {
+  .hero-pad { --hero-pad: 5rem; }
+}
+
 /* Keep in-page anchor targets clear of the sticky header. */
 [id] {
   scroll-margin-top: 96px;

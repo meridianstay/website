@@ -2,6 +2,19 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.59.1 — 2026-12-11
+
+### The homepage opens on one full screen, and the name reads in full
+- **The header and the hero are now exactly one screenful**, whatever the screen. The first row of stays starts below the fold instead of peeking over it. The height is measured, not guessed, so the announcement bar wrapping to two lines on a phone does not throw it out.
+- **The search panel left the header on the homepage.** It was the second search box on that screen, and the room it took was room the business name needed.
+- **"BookYourGetaway" was being served as "BookYourGeta…"** on a 1440px screen. The header's right-hand side cannot shrink, so the squeeze was taken out of the name. Now the name holds its ground and the search pill gives instead — it is built to trim its own labels. A very long business name on a client site is still capped so it cannot push the row off the page.
+- On a phone the hero's slide dots step aside and the spacing tightens, so the whole search form sits above the floating navigation bar rather than under it.
+
+### Technical
+- `--chrome`, the measured height of the announcement bar plus the header, is published by the layout and read by `.h-screen-below-header`. A `ResizeObserver` keeps it true through a rotation, a font change, or the announcement bar arriving with the settings after the first paint.
+- The hero's height uses `svh`, not `dvh`: the fold then lands in the same place whether or not the phone's address bar is retracted, instead of the picture resizing under the reader's thumb as they scroll.
+- The header asks the page whether it is already showing a search rather than matching on the path, so a hero with its search turned off in the control centre keeps the header's.
+
 ## 0.59.0 — 2026-12-10
 
 ### Damage deposits, held by us instead of handed over in cash

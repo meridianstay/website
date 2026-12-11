@@ -4,10 +4,10 @@
 
 import type { BrandApp } from './branding'
 
-export const PLATFORM_VERSION = '0.59.0'
+export const PLATFORM_VERSION = '0.59.1'
 
 export const APP_VERSIONS: Record<BrandApp, string> = {
-  website: '0.57.0',
+  website: '0.57.1',
   host: '0.56.0',
   account: '0.54.0',
   admin: '0.57.0',

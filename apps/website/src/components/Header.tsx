@@ -12,6 +12,7 @@ import { Modal } from './Modal'
 import { SearchForm } from './SearchForm'
 import { SiteLink } from './SiteLink'
 import { useSite } from '../lib/site'
+import { usePageHasSearch } from '../lib/pageSearch'
 
 export function Header() {
   const [searchOpen, setSearchOpen] = useState(false)
@@ -19,6 +20,13 @@ export function Header() {
   const [placeOpen, setPlaceOpen] = useState(false)
   const { place } = usePlace()
   const { header } = useSite()
+  /*
+   * The homepage hero carries its own search panel. Showing the pill as well would put two search
+   * boxes on one screen, and on a laptop the pill squeezed a long business name down to
+   * "BookYourGeta…". Where the page has no search of its own, the pill is the only way to search
+   * and stays put.
+   */
+  const showSearch = header.showSearch && !usePageHasSearch()
   const t = useT()
   // Other parts of the page (e.g. the homepage's "near you" row) can open the picker.
   useEffect(() => {
@@ -35,13 +43,20 @@ export function Header() {
   const guestText = guestLabel(current?.guests ?? 0, t)
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200">
+    <header data-chrome className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200">
       <div className="max-w-[1180px] mx-auto px-4 sm:px-5 h-20 flex items-center justify-between gap-2 sm:gap-3 min-w-0">
-        <Link to="/" className="min-w-0" aria-label="BookYourGetaway home">
+        {/*
+          * The business name holds its ground. The row's right-hand side cannot shrink at all, so
+          * whatever is short is taken from whatever can give — and with the logo shrinking too,
+          * "BookYourGetaway" was being served as "BookYourGeta…" on a 1440px screen. The search
+          * pill gives instead; it is built to trim its own labels. The cap is still there so a
+          * client with a very long business name cannot push the row off the side of the page.
+          */}
+        <Link to="/" className="shrink-0 min-w-0 max-w-[16rem] xl:max-w-[20rem]" aria-label="BookYourGetaway home">
           <Logo href={null} />
         </Link>
 
-        {header.showSearch && <button
+        {showSearch && <button
           type="button"
           onClick={() => setSearchOpen(true)}
           /*
@@ -64,7 +79,7 @@ export function Header() {
         </button>}
 
         <div className="flex items-center space-x-1 sm:space-x-2 shrink-0">
-          {header.showSearch && <button type="button" onClick={() => setSearchOpen(true)} aria-label={t('common.search')} className="lg:hidden w-10 h-10 rounded-full bg-brand-500 text-white flex items-center justify-center">
+          {showSearch && <button type="button" onClick={() => setSearchOpen(true)} aria-label={t('common.search')} className="lg:hidden w-10 h-10 rounded-full bg-brand-500 text-white flex items-center justify-center">
             <i className="fa-solid fa-magnifying-glass text-sm" aria-hidden="true"></i>
           </button>}
           {header.showDestinations && <button type="button" onClick={() => setPlaceOpen(true)} aria-label={place ? `Destination: ${place.name === 'you' ? 'near you' : place.name}. Change` : 'Choose a destination'}
