@@ -140,15 +140,6 @@ export const defaultSiteSettings: SiteSettings = {
 type DefaultPage = Omit<ContentPage, 'slug' | 'draft'> & { draft?: boolean }
 
 const pages: Record<string, DefaultPage> = {
-  'how-it-works': {
-    title: 'How BookYourGetaway works',
-    intro: 'BookYourGetaway connects travellers with independent hosts of farmstays, private rooms, cottages, resorts and villas.',
-    sections: [
-      { heading: 'For guests', body: ['Search by destination, dates and number of guests. Only stays that are free on your dates are shown.', 'Open a stay to see photos, amenities, the location and reviews from guests who stayed there. Pick your dates and reserve.', 'After booking, your trip appears under Trips in your account, where you can also cancel if your plans change.'] },
-      { heading: 'For hosts', body: ['Anyone with an account can list a property. Add photos, a description, amenities, a nightly price and the location.', 'Our team reviews every new listing, and every edit, before it goes live. You’ll see the status in your host dashboard.', 'Bookings and earnings for your listings appear in the host portal as soon as a guest books.'] },
-      { heading: 'Reviews you can trust', body: ['Only guests who completed a stay can review it, and only once per booking.'] },
-    ],
-  },
   newsroom: {
     title: 'Newsroom & Press',
     intro: 'BookYourGetaway is an early-stage platform for nature-first stays.',

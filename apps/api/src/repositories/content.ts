@@ -254,6 +254,19 @@ export const contentRepo = {
     return touched
   },
 
+  /**
+   * /how-it-works became a built page in 0.59.2. The stored page doc outlives the default it came
+   * from, so a site that already has one would show it in the control centre as an editable page
+   * whose edits never reach the website — the route now answers first. Take it away rather than
+   * leave that trap. Nothing is lost: the page it shadowed said less than the one that replaced it.
+   */
+  async retireHowItWorksPage() {
+    const ref = col(C.pages).doc('how-it-works')
+    if (!(await ref.get()).exists) return
+    await ref.delete()
+    await clear()
+  },
+
   /** Adds any missing default settings and pages. Never overwrites admin edits. */
   async ensureDefaults() {
     for (const [key, value] of Object.entries(defaultSiteSettings)) {
@@ -266,5 +279,6 @@ export const contentRepo = {
     await this.fixCreditWording()
     await this.pointTripsTabAtTrips()
     await this.renameToCurrentBrand()
+    await this.retireHowItWorksPage()
   },
 }

@@ -2,6 +2,26 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.59.2 — 2026-12-12
+
+### "How it works" is now a page, not a wall of text
+It was four headings and nine paragraphs, and it answered almost nothing a person actually wants to know before handing over money. It is now built: a drawn page with photographs, numbered steps and the awkward parts said out loud.
+
+- **Four steps for a guest**, from searching to the key in the door, each illustrated and each describing what really happens — including that only genuinely free dates come back, and that you can ask the owner a question before you book rather than after.
+- **The two ways to book, side by side.** Instant book confirms when you pay; a request goes to the owner, who has 24 hours, and nothing is taken from your card unless they accept.
+- **"What you pay, and what comes back"** — the part most sites bury. No booking fee, prices readable in your own currency, how a refundable deposit is held and returned, and what a cancellation actually refunds.
+- **Four steps for an owner**, ending with the plain statement that we are paid only when they are.
+- **"Why you can trust it"** — reviews only from completed stays, a person reading every listing, cards never touching our systems, and deposits held by us rather than the owner.
+- **Six real questions** answered, and a way to ask a seventh.
+
+The page tells the truth about the site it is on: with online payments or deposits switched off in the control centre, the deposit wording changes to match what would really happen rather than promising something that is not running.
+
+### Technical
+- `/how-it-works` is a built route rather than an admin-editable content page. It explains a sequence, and a sequence reads as numbered steps beside a photograph, which the generic page template cannot draw.
+- The figures in the copy are imported, not typed: the hours an owner has to answer a request come from the same constant the booking service runs on, and the deposit window from the control centre's own setting. Where a number can be changed by an admin, the page describes the arrangement and leaves the number out, so it cannot quietly start lying.
+- The page is listed in `/sitemap.xml` and on `/sitemap` by hand now, beside About and Contact, so taking it out of the content pages does not take it out of search.
+- A one-time cleanup removes the stored `how-it-works` page from sites that already have one. Left alone it would sit in the control centre as an editable page whose edits never reach the website, because the route answers first.
+
 ## 0.59.1 — 2026-12-11
 
 ### The homepage opens on one full screen, and the name reads in full

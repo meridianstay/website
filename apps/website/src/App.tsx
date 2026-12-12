@@ -21,6 +21,7 @@ const Destination = lazy(() => import('./pages/Destination').then((m) => ({ defa
 const Contact = lazy(() => import('./pages/Contact').then((m) => ({ default: m.Contact })))
 const Sitemap = lazy(() => import('./pages/Sitemap').then((m) => ({ default: m.Sitemap })))
 const InfoPage = lazy(() => import('./pages/InfoPage').then((m) => ({ default: m.InfoPage })))
+const HowItWorks = lazy(() => import('./pages/HowItWorks').then((m) => ({ default: m.HowItWorks })))
 const NotFound = lazy(() => import('./pages/NotFound').then((m) => ({ default: m.NotFound })))
 
 /** Shown for the moment a page's code is downloading. */
@@ -51,6 +52,8 @@ export default function App() {
         <Route path="destinations/:slug/:type" element={page(<Destination />)} />
         <Route path="contact" element={page(<Contact />)} />
         <Route path="sitemap" element={page(<Sitemap />)} />
+        {/* Built rather than edited in the control centre: it explains a sequence, so it is drawn as one. */}
+        <Route path="how-it-works" element={page(<HowItWorks />)} />
         {/* Information pages are managed in the admin control center */}
         <Route path=":slug" element={page(<InfoPage />)} />
         <Route path="*" element={page(<NotFound />)} />

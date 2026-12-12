@@ -19,7 +19,7 @@ seoRoutes.get('/sitemap.xml', async (c) => {
     propertiesRepo.search({ limit: 5000 }), propertiesRepo.destinations(), contentRepo.publishedPageTitles(),
   ])
   const urls = [
-    '/', '/search', '/about', '/contact',
+    '/', '/search', '/about', '/contact', '/how-it-works',
     ...stays.map((p) => `/stays/${p.slug}`),
     ...destinations.flatMap((d) => [`/destinations/${d.slug}`, ...d.types.map((t: PropertyType) => `/destinations/${d.slug}/${TYPE_SLUGS[t]}`)]),
     ...pages.map((p) => `/${p.slug}`),
