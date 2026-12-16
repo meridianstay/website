@@ -5,6 +5,7 @@ import type {
 } from '../api-types'
 import type { CurrencySettings } from '../currency'
 import type { DepositSettings, DepositView } from '../deposits'
+import type { LaunchSettings } from '../launch'
 import type { ListingStatus, UserRole } from '../types'
 import type { AnnouncementSettings, ContentPage, HomepageSettings, PublicSite, SignInSettings, SiteSettings, UploadSettings } from '../content'
 import type { CommissionRates, Management } from '../pricing'
@@ -351,6 +352,7 @@ export const adminApi = {
   saveSignIn: (value: SignInSettings) => request<void>('/admin/settings/signIn', { method: 'PUT', json: value }),
   saveUploads: (value: UploadSettings) => request<void>('/admin/settings/uploads', { method: 'PUT', json: value }),
   saveDeposits: (value: DepositSettings) => request<void>('/admin/settings/deposits', { method: 'PUT', json: value }),
+  saveLaunch: (value: LaunchSettings) => request<void>('/admin/settings/launch', { method: 'PUT', json: value }),
   saveAnalytics: (value: AnalyticsSettings) => request<void>('/admin/settings/analytics', { method: 'PUT', json: value }),
   saveGst: (value: GstSettings) => request<void>('/admin/settings/gst', { method: 'PUT', json: value }),
   saveCommission: (value: CommissionRates) => request<void>('/admin/settings/commission', { method: 'PUT', json: value }),

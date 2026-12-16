@@ -1,10 +1,12 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
+import { beforeLaunch } from '@meridian/shared'
 import { useVisitCounter } from './lib/useVisitCounter'
-import { BrandLoader, RequireAuth, useHideSplash } from '@meridian/ui'
+import { BrandLoader, RequireAuth, useAuth, useHideSplash, useSiteSettings } from '@meridian/ui'
 import { Layout } from './components/Layout'
 import { ClientApp } from './ClientApp'
 import { useClientSite } from './lib/clientSite'
+import { usePreview } from './lib/launch'
 import { Home } from './pages/Home'
 import { Search } from './pages/Search'
 import { Property } from './pages/Property'
@@ -22,6 +24,7 @@ const Contact = lazy(() => import('./pages/Contact').then((m) => ({ default: m.C
 const Sitemap = lazy(() => import('./pages/Sitemap').then((m) => ({ default: m.Sitemap })))
 const InfoPage = lazy(() => import('./pages/InfoPage').then((m) => ({ default: m.InfoPage })))
 const HowItWorks = lazy(() => import('./pages/HowItWorks').then((m) => ({ default: m.HowItWorks })))
+const ComingSoon = lazy(() => import('./pages/ComingSoon').then((m) => ({ default: m.ComingSoon })))
 const NotFound = lazy(() => import('./pages/NotFound').then((m) => ({ default: m.NotFound })))
 
 /** Shown for the moment a page's code is downloading. */
@@ -31,10 +34,28 @@ export default function App() {
   useHideSplash()
   useVisitCounter()
   const { site, loading } = useClientSite()
+  const { launch } = useSiteSettings()
+  const { user, loading: checkingUser } = useAuth()
+  const preview = usePreview()
+  const { pathname } = useLocation()
   // Until we know whose address this is, nothing is drawn: a client's customer should never be
   // shown the marketplace for a moment first.
   if (loading) return <BrandLoader />
   if (site) return <ClientApp site={site} />
+  /*
+   * Before opening day the marketplace is held behind a countdown — but not for the people who
+   * have to finish building it. An admin is let through on sight, so we wait to hear who this is
+   * rather than show them the shutter and then snatch it away; anyone else can let themselves
+   * through with ?preview=1. The sign-in page always answers, or an admin arriving on a cold
+   * browser would have no way to become one.
+   *
+   * A client's own website is deliberately not held back: those are live businesses on their own
+   * addresses, and our opening day is not theirs.
+   */
+  if (checkingUser) return <BrandLoader />
+  if (beforeLaunch(launch) && user?.role !== 'admin' && !preview && pathname !== '/login') {
+    return page(<ComingSoon launch={launch} />)
+  }
   return (
     <Routes>
       <Route element={<Layout />}>

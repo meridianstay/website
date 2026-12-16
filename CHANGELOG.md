@@ -2,6 +2,27 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.59.3 — 2026-12-16
+
+### The website holds behind a coming-soon page until it opens
+The domain is live but the marketplace is not meant to be yet. Anyone arriving now gets a photograph, the name, a sentence about what is coming and a clock counting down to the fifteenth of January 2027 — not a half-finished shop.
+
+- **A countdown to the opening**, in days, hours, minutes and seconds, that stops needing anybody at midnight: the website opens itself when the moment passes, because it compares the time to the date rather than waiting to be told.
+- **A way to be told.** A visitor can leave a name and an email, which arrives in the control centre as an ordinary enquiry under "Tell me when you open", so there is one list rather than two.
+- **Owners can still come in.** The page carries a line for anyone who wants to list a place, pointing at the host portal, which is not held back — there is no reason to turn away the supply side while the shopfront is shuttered.
+- **The control centre decides all of it.** Launch countdown sits at the top of Settings: switch it on or off, move the date and time, turn the clock or the email box off on their own, and rewrite every line of the page. A green **"Open the website now"** button opens the site in one click without touching the date, for the day you decide not to wait.
+- **A banner says which it is** — amber and "closed to the public, it opens by itself on Friday, 15 January 2027", or green and "open to the public" — so nobody has to work out the state from a toggle.
+- **Admins are never locked out.** A signed-in admin passes straight through to the real website, `/login` always answers, and `?preview=1` opens the site for anyone you send it to and stays open until `?preview=0` closes it again. Useful for showing a listing owner their page before the doors open.
+- **Client websites are not held.** A property owner's own site on their own domain is their business, and it goes on answering.
+
+### Technical
+- The holding page is a **shutter over the shopfront, not a lock on the door**. The marketplace code still ships in the browser bundle and the API still answers every request, so anyone who cares to look can see both. It exists to stop a visitor forming an opinion of an unfinished site, not to keep a secret.
+- `launch` is a public setting, because the first thing the website has to know is whether it is open. It is read from `GET /api/site` with the rest, so there is no extra request before the first paint.
+- The date is validated as a real one. `Date.parse('2027-02-31T00:00:00+05:30')` does not fail — JavaScript rolls it forward to 3 March — so a typed `2027-02-31` would have opened the site three days late with nothing said. The saved day is now round-tripped back through its own month and rejected if it moved.
+- The moment is an IST moment, built the same way every other date in the platform is, so the opening does not drift with the reader's timezone.
+- The countdown reloads the page when it reaches zero rather than revealing the site in place, so the visitor gets the website as it is actually served.
+- The clock's digits are hidden from screen readers and a sentence announced politely in their place, rather than reading four numbers out loud every second.
+
 ## 0.59.2 — 2026-12-12
 
 ### "How it works" is now a page, not a wall of text

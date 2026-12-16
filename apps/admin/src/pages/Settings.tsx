@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { ErrorNote, PageHeader, Panel, Spinner } from '@meridian/ui'
-import { BASE_CURRENCY, CURRENCIES, PAYOUT_SCHEDULES, ratesAge, type AnalyticsSettings, type CurrencySettings, type DepositSettings, type CommissionRates, type IntegrationStatus, type PaymentSettingsView, type PayoutSettings, type PromotionSettings, type ServiceCheck, type SignInSettings, type UploadSettings } from '@meridian/shared'
+import { BASE_CURRENCY, CURRENCIES, PAYOUT_SCHEDULES, beforeLaunch, launchWhen, ratesAge, type AnalyticsSettings, type CurrencySettings, type DepositSettings, type LaunchSettings, type CommissionRates, type IntegrationStatus, type PaymentSettingsView, type PayoutSettings, type PromotionSettings, type ServiceCheck, type SignInSettings, type UploadSettings } from '@meridian/shared'
 import { ApiError, adminApi } from '@meridian/shared/client'
 
 const SERVICES: [key: keyof IntegrationStatus['services'], label: string, detail: string][] = [
@@ -19,6 +19,7 @@ export function Settings() {
   const [payouts, setPayouts] = useState<PayoutSettings | null>(null)
   const [analytics, setAnalytics] = useState<AnalyticsSettings | null>(null)
   const [deposits, setDeposits] = useState<DepositSettings | null>(null)
+  const [launch, setLaunch] = useState<LaunchSettings | null>(null)
   const [demoReset, setDemoReset] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -35,13 +36,14 @@ export function Settings() {
         setPayouts(settings.payouts)
         setAnalytics(settings.analytics)
         setDeposits(settings.deposits)
+        setLaunch(settings.launch)
       })
       .catch((e) => setError(e.message))
   }
   useEffect(load, [])
 
   if (error && !status) return <ErrorNote message={error} onRetry={load} />
-  if (!status || !signIn || !uploads || !commission || !promotions || !payouts || !analytics || !deposits) return <Spinner />
+  if (!status || !signIn || !uploads || !commission || !promotions || !payouts || !analytics || !deposits || !launch) return <Spinner />
 
   const modeLabel = { emulator: 'Local emulator (development)', live: 'Live Firebase project', unconfigured: 'Not connected' }[status.mode]
 
@@ -98,6 +100,8 @@ export function Settings() {
               <p className="text-xs text-slate-500 mt-1">{PAYOUT_SCHEDULES.find((s) => s.value === payouts.schedule)?.explain}</p>
             </div>
           </SettingsForm>
+
+          <LaunchPanel launch={launch} setLaunch={setLaunch} />
 
           <SettingsForm title="Damage deposits" save={() => adminApi.saveDeposits(deposits)}>
             <p className="text-sm text-slate-500">
@@ -317,6 +321,98 @@ function TagField({ id, label, detail, placeholder, value, onChange }: {
       />
       <p className="text-xs text-slate-500 mt-1">{detail}</p>
     </div>
+  )
+}
+
+
+/**
+ * Whether the website is open to the public, and when it opens if it is not.
+ *
+ * Put first on this page because it outranks everything under it: with the countdown up, none of
+ * the rest is being seen by anybody. The date does the opening on its own, so nobody has to be
+ * awake at midnight — the switch only says whether the date still applies.
+ */
+function LaunchPanel({ launch, setLaunch }: { launch: LaunchSettings; setLaunch: (l: LaunchSettings) => void }) {
+  const held = beforeLaunch(launch)
+  const when = launchWhen(launch)
+  const days = Math.ceil((Date.parse(`${launch.date}T${launch.time || '00:00'}:00+05:30`) - Date.now()) / 86_400_000)
+  const set = (patch: Partial<LaunchSettings>) => setLaunch({ ...launch, ...patch })
+  const field = 'w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-sm focus:outline-none focus:border-brand-500'
+
+  return (
+    <SettingsForm title="Launch countdown" save={() => adminApi.saveLaunch(launch)}>
+      <div className={`rounded-2xl border p-4 ${held ? 'bg-amber-50 border-amber-200' : 'bg-brand-50 border-brand-200'}`}>
+        <p className="text-sm font-bold text-slate-900">
+          <i className={`fa-solid ${held ? 'fa-hourglass-half text-amber-600' : 'fa-circle-check text-brand-600'} mr-2`} aria-hidden="true"></i>
+          {held ? 'The website is closed to the public' : 'The website is open to the public'}
+        </p>
+        <p className="text-xs text-slate-600 mt-1.5">
+          {held
+            ? <>Visitors see the countdown. It opens by itself {when ? `on ${when} IST` : 'on the date below'}{days > 0 ? `, in ${days} ${days === 1 ? 'day' : 'days'}` : ''} — you do not have to be here. You are let through because you are signed in as an admin; to show someone else, send them any page with <code className="bg-white px-1 rounded">?preview=1</code> on the end.</>
+            : launch.enabled
+              ? 'The opening moment has passed, so the countdown has lifted itself. Move the date forward to put it back up.'
+              : 'The countdown is switched off. Turn it on to put the holding page back in front of the marketplace.'}
+        </p>
+      </div>
+
+      <Toggle
+        label="Hold the website behind a countdown" checked={launch.enabled}
+        detail="Off opens the marketplace to everyone straight away, whatever the date below says."
+        onChange={(enabled) => set({ enabled })}
+      />
+
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label htmlFor="launch-date" className="block text-xs font-bold uppercase text-slate-500">Opening day</label>
+          <input id="launch-date" type="date" value={launch.date} onChange={(e) => set({ date: e.target.value })} className={`${field} mt-1`} />
+        </div>
+        <div>
+          <label htmlFor="launch-time" className="block text-xs font-bold uppercase text-slate-500">Opening time (IST)</label>
+          <input id="launch-time" type="time" value={launch.time} onChange={(e) => set({ time: e.target.value })} className={`${field} mt-1`} />
+        </div>
+      </div>
+
+      {held && (
+        <button
+          type="button"
+          onClick={() => set({ enabled: false })}
+          className="w-full sm:w-auto bg-brand-600 hover:bg-brand-500 text-white font-bold py-2.5 px-6 rounded-2xl text-sm"
+        >
+          <i className="fa-solid fa-bolt mr-2" aria-hidden="true"></i> Open the website now
+        </button>
+      )}
+      {held && <p className="text-xs text-slate-400 -mt-2">Switches the countdown off. Nothing is saved until you press Save below.</p>}
+
+      <hr className="border-slate-100" />
+
+      <Toggle label="Show the clock" checked={launch.showCountdown} detail="Off leaves the words without a countdown, for when the date is not settled." onChange={(showCountdown) => set({ showCountdown })} />
+      <Toggle label="Offer to write when we open" checked={launch.collectEmails} detail="Names and emails arrive in Messages, under “Tell me when you open”." onChange={(collectEmails) => set({ collectEmails })} />
+
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label htmlFor="launch-eyebrow" className="block text-xs font-bold uppercase text-slate-500">Small line above</label>
+          <input id="launch-eyebrow" value={launch.eyebrow} onChange={(e) => set({ eyebrow: e.target.value })} className={`${field} mt-1`} maxLength={60} />
+        </div>
+        <div>
+          <label htmlFor="launch-image" className="block text-xs font-bold uppercase text-slate-500">Background photograph</label>
+          <input id="launch-image" value={launch.image} onChange={(e) => set({ image: e.target.value })} placeholder="Leave blank for the built-in one" className={`${field} mt-1`} />
+        </div>
+      </div>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label htmlFor="launch-title" className="block text-xs font-bold uppercase text-slate-500">Headline</label>
+          <input id="launch-title" value={launch.title} onChange={(e) => set({ title: e.target.value })} className={`${field} mt-1`} maxLength={120} />
+        </div>
+        <div>
+          <label htmlFor="launch-highlight" className="block text-xs font-bold uppercase text-slate-500">Headline tail, in brand colours</label>
+          <input id="launch-highlight" value={launch.highlight} onChange={(e) => set({ highlight: e.target.value })} className={`${field} mt-1`} maxLength={80} />
+        </div>
+      </div>
+      <div>
+        <label htmlFor="launch-message" className="block text-xs font-bold uppercase text-slate-500">What it says</label>
+        <textarea id="launch-message" rows={3} value={launch.message} onChange={(e) => set({ message: e.target.value })} className={`${field} mt-1`} maxLength={400} />
+      </div>
+    </SettingsForm>
   )
 }
 

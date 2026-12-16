@@ -1,4 +1,4 @@
-import { GST_STATES, isGstin, isGa4Id, isGtmId, isMetaPixelId, stateName, isIconName, AD_PLACEMENTS, AD_REACH, PAYOUT_SCHEDULES, PLAN_LIMITS, ABOUT_LIMITS, aboutSchema, defaultClientPlans, withAboutDefaults, type AboutItem, type AboutPage, type ContentPage, type Me, type PageSection, type SiteSettings } from '@meridian/shared'
+import { GST_STATES, isGstin, realDate, isGa4Id, isGtmId, isMetaPixelId, stateName, isIconName, AD_PLACEMENTS, AD_REACH, PAYOUT_SCHEDULES, PLAN_LIMITS, ABOUT_LIMITS, aboutSchema, defaultClientPlans, withAboutDefaults, type AboutItem, type AboutPage, type ContentPage, type Me, type PageSection, type SiteSettings } from '@meridian/shared'
 import { auditLogRepo, contentRepo } from '../repositories'
 import { AppError, notFound } from '../http/errors'
 import { checkLength, collect, isImageUrl, str } from '../http/validate'
@@ -37,6 +37,16 @@ export const contentService = {
       if (hours < 12 || hours > 336) fields.claimHours = 'Give the owner between 12 hours and 14 days to claim.'
       const max = Number(value.maxAmount)
       if (max < 0 || max > 200_000) fields.maxAmount = 'Set the most a stay may hold between ₹0 and ₹2,00,000.'
+    }
+    if (key === 'launch' && value.enabled) {
+      // A date nobody can parse is worse than no countdown: the page would hold the website shut
+      // with a clock that never moves. Refuse it here rather than let the website work it out.
+      if (!realDate(String(value.date))) fields.date = 'Give the opening day as a real date, YYYY-MM-DD.'
+      if (!/^\d{2}:\d{2}$/.test(String(value.time))) fields.time = 'Give the opening time as HH:MM.'
+      if (!fields.date && !fields.time && Number.isNaN(Date.parse(`${value.date}T${value.time}:00+05:30`))) {
+        fields.time = 'That is not a real time of day.'
+      }
+      if (!value.title) fields.title = 'Write something for the page to say.'
     }
     if (key === 'signIn' && !value.google && !value.phone) fields.google = 'Keep at least one sign-in method on, or guests and hosts can’t log in.'
     // The picked file's limit. The browser crops and shrinks it first, so what we receive is far smaller

@@ -11,6 +11,7 @@ import { defaultGstSettings, type GstSettings } from './gst'
 import { defaultAnalytics, type AnalyticsSettings } from './analytics'
 import { defaultCurrencySettings, type CurrencySettings } from './currency'
 import { defaultDepositSettings, type DepositSettings } from './deposits'
+import { defaultLaunchSettings, type LaunchSettings } from './launch'
 // Default website content. The API copies it into the database on first start; after that
 // the admin control center edits it. Legal pages start as drafts for a lawyer to review.
 
@@ -81,6 +82,11 @@ export interface SiteSettings {
    * because the website has to tell a guest what will be taken before they pay.
    */
   deposits: DepositSettings
+  /**
+   * The countdown the website sits behind until it opens. Public of necessity: it is the first
+   * thing the website has to know, before it decides whether to draw the marketplace at all.
+   */
+  launch: LaunchSettings
   /** The colour palette every app uses. */
   theme: ThemeSettings
   branding: BrandingSettings
@@ -126,6 +132,7 @@ export const defaultSiteSettings: SiteSettings = {
   languages: structuredClone(defaultLanguages),
   currency: structuredClone(defaultCurrencySettings),
   deposits: structuredClone(defaultDepositSettings),
+  launch: structuredClone(defaultLaunchSettings),
   theme: { ...defaultTheme },
   branding: structuredClone(defaultBranding),
   bottomNav: structuredClone(defaultBottomNav),
