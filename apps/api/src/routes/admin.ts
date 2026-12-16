@@ -15,6 +15,7 @@ import { pushService } from '../services/push'
 import { promotionService } from '../services/promotions'
 import { newBlock, type HomeBlock } from '@meridian/shared'
 import { demoResetAllowed, resetDemo } from '../store/resetDemo'
+import { clearDemoData, demoInventory, isEmpty } from '../store/demoData'
 import { adminService } from '../services/admin'
 import { contentService } from '../services/content'
 import { reviewService } from '../services/reviews'
@@ -238,7 +239,22 @@ adminRoutes.put('/admin/payments', async (c) => {
 adminRoutes.post('/admin/payments/test', async (c) => c.json(await paymentsService.testConnection()))
 
 // ─── Demo data (client previews only) ────────────────────────────────────────
-adminRoutes.get('/admin/demo', (c) => c.json({ resetAllowed: demoResetAllowed() }))
+adminRoutes.get('/admin/demo', async (c) => c.json({ resetAllowed: demoResetAllowed(), found: await demoInventory() }))
+
+/**
+ * Takes the seed's listings, bookings, reviews and accounts off the site, without putting fresh
+ * ones back. Unlike the reset above this is not gated on `SEED_DEMO_DATA`: a site is most likely to
+ * need clearing on the day that flag is being turned off, and a switch you cannot reach when you
+ * need it is no safeguard. What it can reach is bounded instead — only records belonging to a
+ * `demo-` account — so there is nothing of the owner's for it to take by mistake.
+ */
+adminRoutes.post('/admin/demo/clear', async (c) => {
+  const who = admin(c)
+  const went = await clearDemoData()
+  if (isEmpty(went)) throw new AppError(409, 'There is no demo data on this site.')
+  await auditLogRepo.record(who, 'demo.clear', 'settings', 'demo')
+  return c.json({ removed: went })
+})
 adminRoutes.post('/admin/demo/reset', async (c) => {
   if (!demoResetAllowed()) throw new AppError(403, 'Demo reset is only available while SEED_DEMO_DATA is true.')
   const who = admin(c)

@@ -286,6 +286,18 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString
  * Loads the demo data into an empty project. Returns false if there are already users,
  * unless `force` (used by the demo reset, after it has cleared the demo records).
  */
+/**
+ * Demo coupons for the checkout box. Hoisted and exported because the launch-day clearance has to
+ * find them again by code, and a second hand-kept list of codes would drift away from this one.
+ */
+const COUPONS: [code: string, kind: 'percent' | 'flat', value: number, extra: object][] = [
+  ['MONSOON20', 'percent', 20, { maxDiscount: 3000, description: 'Monsoon campaign', minTotal: 5000 }],
+  ['DAYOUT500', 'flat', 500, { applies: 'dayuse', description: 'Day-out promo', minTotal: 3000 }],
+  ['FIRSTTRIP', 'percent', 10, { maxDiscount: 1500, description: 'First booking', usageLimit: 100 }],
+]
+
+export const DEMO_COUPONS = COUPONS.map(([code]) => code)
+
 export async function seed(log = console.log, force = false): Promise<boolean> {
   const existing = await col(C.users).get()
   if (!existing.empty && !force) return false
@@ -510,12 +522,7 @@ export async function seed(log = console.log, force = false): Promise<boolean> {
   w.set(col(C.counters).doc('promotions'), { value: promos.length })
 
   // Demo coupons for the checkout box.
-  const coupons: [code: string, kind: 'percent' | 'flat', value: number, extra: object][] = [
-    ['MONSOON20', 'percent', 20, { maxDiscount: 3000, description: 'Monsoon campaign', minTotal: 5000 }],
-    ['DAYOUT500', 'flat', 500, { applies: 'dayuse', description: 'Day-out promo', minTotal: 3000 }],
-    ['FIRSTTRIP', 'percent', 10, { maxDiscount: 1500, description: 'First booking', usageLimit: 100 }],
-  ]
-  for (const [code, kind, value, extra] of coupons) {
+  for (const [code, kind, value, extra] of COUPONS) {
     w.set(col(C.coupons).doc(code), {
       code, kind, value, maxDiscount: 0, minTotal: 0, applies: 'all', startsAt: '', endsAt: '', usageLimit: 0, usedCount: 0,
       enabled: true, description: '', createdAt: daysAgo(10), ...extra,

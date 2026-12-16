@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { ErrorNote, PageHeader, Panel, Spinner } from '@meridian/ui'
-import { BASE_CURRENCY, CURRENCIES, PAYOUT_SCHEDULES, beforeLaunch, launchWhen, ratesAge, type AnalyticsSettings, type CurrencySettings, type DepositSettings, type LaunchSettings, type CommissionRates, type IntegrationStatus, type PaymentSettingsView, type PayoutSettings, type PromotionSettings, type ServiceCheck, type SignInSettings, type UploadSettings } from '@meridian/shared'
-import { ApiError, adminApi } from '@meridian/shared/client'
+import { BASE_CURRENCY, CURRENCIES, PAYOUT_SCHEDULES, beforeLaunch, demoSummary, hasDemoData, launchWhen, previewLink, ratesAge, type DemoInventory, type AnalyticsSettings, type CurrencySettings, type DepositSettings, type LaunchSettings, type CommissionRates, type IntegrationStatus, type PaymentSettingsView, type PayoutSettings, type PromotionSettings, type ServiceCheck, type SignInSettings, type UploadSettings } from '@meridian/shared'
+import { ApiError, adminApi, appUrls } from '@meridian/shared/client'
 
 const SERVICES: [key: keyof IntegrationStatus['services'], label: string, detail: string][] = [
   ['firestore', 'Firestore', 'The database: listings, bookings, users, content'],
@@ -21,11 +21,12 @@ export function Settings() {
   const [deposits, setDeposits] = useState<DepositSettings | null>(null)
   const [launch, setLaunch] = useState<LaunchSettings | null>(null)
   const [demoReset, setDemoReset] = useState(false)
+  const [demoFound, setDemoFound] = useState<DemoInventory | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const load = () => {
     setError(null)
-    adminApi.demo().then((d) => setDemoReset(d.resetAllowed)).catch(() => {})
+    adminApi.demo().then((d) => { setDemoReset(d.resetAllowed); setDemoFound(d.found) }).catch(() => {})
     Promise.all([adminApi.integrations(), adminApi.settings()])
       .then(([s, settings]) => {
         setStatus(s)
@@ -101,7 +102,7 @@ export function Settings() {
             </div>
           </SettingsForm>
 
-          <LaunchPanel launch={launch} setLaunch={setLaunch} />
+          <LaunchPanel launch={launch} setLaunch={setLaunch} demo={demoFound} onDemoCleared={setDemoFound} />
 
           <SettingsForm title="Damage deposits" save={() => adminApi.saveDeposits(deposits)}>
             <p className="text-sm text-slate-500">
@@ -332,8 +333,14 @@ function TagField({ id, label, detail, placeholder, value, onChange }: {
  * the rest is being seen by anybody. The date does the opening on its own, so nobody has to be
  * awake at midnight — the switch only says whether the date still applies.
  */
-function LaunchPanel({ launch, setLaunch }: { launch: LaunchSettings; setLaunch: (l: LaunchSettings) => void }) {
+function LaunchPanel({ launch, setLaunch, demo, onDemoCleared }: {
+  launch: LaunchSettings
+  setLaunch: (l: LaunchSettings) => void
+  demo: DemoInventory | null
+  onDemoCleared: (found: DemoInventory) => void
+}) {
   const held = beforeLaunch(launch)
+  const seeded = hasDemoData(demo)
   const when = launchWhen(launch)
   const days = Math.ceil((Date.parse(`${launch.date}T${launch.time || '00:00'}:00+05:30`) - Date.now()) / 86_400_000)
   const set = (patch: Partial<LaunchSettings>) => setLaunch({ ...launch, ...patch })
@@ -372,16 +379,27 @@ function LaunchPanel({ launch, setLaunch }: { launch: LaunchSettings; setLaunch:
         </div>
       </div>
 
+      {held && <PreviewLink />}
+
+      {demo && <DemoData found={demo} onCleared={onDemoCleared} />}
+
       {held && (
         <button
           type="button"
+          disabled={seeded}
           onClick={() => set({ enabled: false })}
-          className="w-full sm:w-auto bg-brand-600 hover:bg-brand-500 text-white font-bold py-2.5 px-6 rounded-2xl text-sm"
+          className="w-full sm:w-auto bg-brand-600 hover:bg-brand-500 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold py-2.5 px-6 rounded-2xl text-sm"
         >
           <i className="fa-solid fa-bolt mr-2" aria-hidden="true"></i> Open the website now
         </button>
       )}
-      {held && <p className="text-xs text-slate-400 -mt-2">Switches the countdown off. Nothing is saved until you press Save below.</p>}
+      {held && (
+        <p className="text-xs text-slate-400 -mt-2">
+          {seeded
+            ? 'Remove the demo data above before the website can be opened. The server refuses the save as well, so this cannot be got round by editing the date.'
+            : 'Switches the countdown off. Nothing is saved until you press Save below.'}
+        </p>
+      )}
 
       <hr className="border-slate-100" />
 
@@ -413,6 +431,125 @@ function LaunchPanel({ launch, setLaunch }: { launch: LaunchSettings; setLaunch:
         <textarea id="launch-message" rows={3} value={launch.message} onChange={(e) => set({ message: e.target.value })} className={`${field} mt-1`} maxLength={400} />
       </div>
     </SettingsForm>
+  )
+}
+
+/**
+ * The link to hand to anyone who should see the website before it opens — a listing owner wanting
+ * to check their page, somebody being shown round. It is a key rather than a secret: whoever holds
+ * it is through, and stays through on that browser until ?preview=0 sends them back.
+ */
+function PreviewLink() {
+  const [copied, setCopied] = useState(false)
+  // The website is at the root of this same domain unless it has been moved to one of its own.
+  const origin = /^https?:\/\//.test(appUrls.website) ? appUrls.website : window.location.origin
+  const link = previewLink(origin)
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2500)
+    } catch {
+      // Some browsers refuse the clipboard outright; the field beside it is selectable either way.
+      setCopied(false)
+    }
+  }
+
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+      <p className="text-xs font-bold uppercase text-slate-500">Preview link</p>
+      <p className="text-xs text-slate-500 mt-1">Opens the whole website, demo stays and all, for anyone you send it to. They stay let in until they visit the same address with <code className="bg-white px-1 rounded">?preview=0</code>.</p>
+      <div className="flex flex-wrap items-center gap-2 mt-3">
+        <input
+          readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Preview link"
+          className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl p-2.5 text-sm font-mono text-slate-700"
+        />
+        <button type="button" onClick={copy} className="bg-slate-800 hover:bg-slate-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm">
+          {copied && <i className="fa-solid fa-check mr-2" aria-hidden="true"></i>}{copied ? 'Copied' : 'Copy'}
+        </button>
+        <a href={link} target="_blank" rel="noreferrer" className="font-bold text-sm text-brand-700 hover:text-brand-600 px-2">
+          Open <i className="fa-solid fa-arrow-right ml-1" aria-hidden="true"></i>
+        </a>
+      </div>
+      {copied && <p role="status" className="sr-only">Preview link copied.</p>}
+    </div>
+  )
+}
+
+/**
+ * What the seed left on this site, and the one button that takes it off. A preview is meant to be
+ * full of it; the website the public walks into must have none, or a visitor can try to book a
+ * farmstay that was never built.
+ */
+function DemoData({ found, onCleared }: { found: DemoInventory; onCleared: (found: DemoInventory) => void }) {
+  const [confirming, setConfirming] = useState(false)
+  const [state, setState] = useState<'idle' | 'working' | 'done'>('idle')
+  const [error, setError] = useState<string | null>(null)
+  const [went, setWent] = useState<DemoInventory | null>(null)
+
+  if (!hasDemoData(found) && state !== 'done') {
+    return (
+      <p className="text-xs font-semibold text-brand-700">
+        <i className="fa-solid fa-circle-check mr-1.5" aria-hidden="true"></i>
+        No demo data on this site — it is ready to open.
+      </p>
+    )
+  }
+
+  const clear = async () => {
+    setState('working')
+    setError(null)
+    try {
+      const { removed } = await adminApi.clearDemoData()
+      setWent(removed)
+      setState('done')
+      setConfirming(false)
+      onCleared({ accounts: 0, listings: 0, bookings: 0, reviews: 0, coupons: 0, promotions: 0 })
+    } catch (e) {
+      setError((e as Error).message)
+      setState('idle')
+    }
+  }
+
+  if (state === 'done') {
+    return (
+      <p role="status" className="text-sm font-semibold text-brand-700">
+        <i className="fa-solid fa-check mr-1.5" aria-hidden="true"></i>
+        Demo data removed{went ? ` — ${demoSummary(went)} gone` : ''}. The website can be opened now.
+      </p>
+    )
+  }
+
+  return (
+    <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-3">
+      <div>
+        <p className="text-sm font-bold text-slate-900">
+          <i className="fa-solid fa-triangle-exclamation text-amber-600 mr-2" aria-hidden="true"></i>
+          Demo data is still on this site
+        </p>
+        <p className="text-xs text-slate-600 mt-1.5">
+          {demoSummary(found)} from the sample content. Right for showing the site round; wrong the moment a real visitor is let in, because invented stays can be booked. The website will not open — by the date or by the button — until this is gone.
+        </p>
+        <p className="text-xs text-slate-500 mt-1.5">
+          Only records belonging to a demo account are removed. Real listings and accounts, the website’s own content, pages, settings and enquiries are all kept. It cannot be undone.
+        </p>
+      </div>
+      {confirming ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-sm font-semibold text-rose-700">Permanently delete the demo data?</span>
+          <button type="button" disabled={state === 'working'} onClick={clear} className="bg-rose-600 disabled:bg-slate-400 text-white font-bold py-2 px-4 rounded-xl text-sm">
+            {state === 'working' ? 'Removing…' : 'Yes, remove it'}
+          </button>
+          <button type="button" onClick={() => setConfirming(false)} className="text-sm font-bold text-slate-600">Cancel</button>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setConfirming(true)} className="bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-bold py-2.5 px-6 rounded-2xl text-sm">
+          <i className="fa-solid fa-ban mr-2" aria-hidden="true"></i> Remove the demo data
+        </button>
+      )}
+      {error && <p role="alert" className="text-xs text-rose-600 font-semibold">{error}</p>}
+    </div>
   )
 }
 

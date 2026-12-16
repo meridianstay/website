@@ -5,7 +5,7 @@ import type {
 } from '../api-types'
 import type { CurrencySettings } from '../currency'
 import type { DepositSettings, DepositView } from '../deposits'
-import type { LaunchSettings } from '../launch'
+import type { DemoInventory, LaunchSettings } from '../launch'
 import type { ListingStatus, UserRole } from '../types'
 import type { AnnouncementSettings, ContentPage, HomepageSettings, PublicSite, SignInSettings, SiteSettings, UploadSettings } from '../content'
 import type { CommissionRates, Management } from '../pricing'
@@ -362,7 +362,8 @@ export const adminApi = {
   savePayments: (value: { enabled: boolean; keyId: string; keySecret?: string; webhookSecret?: string; clearWebhookSecret?: boolean; payoutAccountNumber?: string }) =>
     request<PaymentSettingsView>('/admin/payments', { method: 'PUT', json: value }),
   testPayments: () => request<{ ok: boolean; mode: string }>('/admin/payments/test', { method: 'POST' }),
-  demo: () => request<{ resetAllowed: boolean }>('/admin/demo'),
+  demo: () => request<{ resetAllowed: boolean; found: DemoInventory }>('/admin/demo'),
+  clearDemoData: () => request<{ removed: DemoInventory }>('/admin/demo/clear', { method: 'POST' }),
   resetDemo: () => request<void>('/admin/demo/reset', { method: 'POST' }),
   homepage: () => request<{ layout: HomeLayout }>('/admin/homepage'),
   saveHomeLayout: (layout: HomeLayout) => request<{ layout: HomeLayout }>('/admin/homepage', { method: 'PUT', json: layout }),

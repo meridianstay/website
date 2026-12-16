@@ -2,6 +2,26 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.59.4 — 2026-12-16
+
+### A preview link to hand out, and no demo stays on the website when it opens
+The site is full of sample content — fifteen invented farmstays, their bookings and their reviews — which is exactly right for showing the place round and exactly wrong the moment a real visitor is let in, because an invented stay can be booked.
+
+- **A preview link, ready to copy**, at the top of Launch countdown. Send it to a listing owner who wants to see their page, or to anyone being shown round: it opens the whole website, demo stays and all, while the public still sees the countdown. Whoever holds it stays let in on that browser until they visit the same address with `?preview=0`.
+- **The control centre now says what demo data is on the site** — "15 listings, 28 bookings and 16 demo accounts" — instead of leaving you to guess.
+- **One button removes it**, and only it. Records belonging to a demo account go; a real host's listing, real accounts, the website's own content, pages, settings and enquiries all stay. It cannot be undone, so it asks first.
+- **The website will not open while any of it is left.** Not by the button, which greys out; not by moving the date to yesterday, which the server refuses with the reason; and not by the opening moment coming round on its own, because the server holds the shutter down and the page says "Opening shortly" instead of counting to zero.
+
+A day late is recoverable. A marketplace of fictional farmstays, in front of the first people who ever came, is not.
+
+### Technical
+- The clearance is scoped, not wholesale. "Reset demo data" next door wipes every listing and books a fresh set — right for a client preview, ruinous the week before opening if a real host has already been onboarded. The new one starts from the accounts whose `uid` begins `demo-` and takes only what hangs off them: their listings (and each listing's nights), the bookings and reviews on those listings, their wishlists, adverts, the seeded coupons, and the accounts and phone sign-ins themselves.
+- Enquiries in Messages are deliberately left alone. A real visitor's "tell me when you open" sits in the same collection as the seeded ones and no rule separates them; a fake enquiry in the control centre is an annoyance, a deleted real lead is not.
+- The seeded coupon codes were hoisted out of the seeding loop and exported, so the clearance finds them by the same list that created them rather than a second one kept by hand.
+- Unlike the demo reset, clearing is not gated on `SEED_DEMO_DATA`. A site most needs clearing on the day that flag is turned off, and a safeguard you cannot reach when you need it is no safeguard. What it can reach is bounded instead.
+- `demoHold` on `GET /api/site` is computed, not stored, and cannot be edited: true only when the countdown is on, its moment has passed, and a `demo-` account still exists. The existence check is one indexed read asked only in that window — a site already open has no countdown to lift, and a held one is shut anyway — so ordinary traffic pays nothing for it.
+- The countdown is not drawn while that hold is up. It would read all zeroes, and its own "let them in when it reaches zero" reload would have fired every second and trapped the visitor in a reload loop.
+
 ## 0.59.3 — 2026-12-16
 
 ### The website holds behind a coming-soon page until it opens

@@ -10,8 +10,15 @@ import { Logo } from '@meridian/ui'
  * address early should leave knowing when to return, and an owner who found it should be able to
  * start putting their property up today rather than being told to wait.
  */
-export function ComingSoon({ launch }: { launch: LaunchSettings }) {
+/**
+ * `demoHold` means the opening moment has already passed and the server is holding the shutter
+ * down anyway, because the demo listings have not been cleared yet. The clock must not be drawn in
+ * that state: it would read all zeroes, and its own "let them in when it reaches zero" reload would
+ * fire on every tick and trap the visitor in a reload loop.
+ */
+export function ComingSoon({ launch, demoHold = false }: { launch: LaunchSettings; demoHold?: boolean }) {
   const at = launchAt(launch)
+  const counting = launch.showCountdown && at > 0 && !demoHold
   return (
     <div className="relative min-h-screen isolate flex flex-col text-white">
       <img src={launch.image || galleryImages.mountainDeck} alt="" className="absolute inset-0 -z-10 w-full h-full object-cover animate-ken-burns" />
@@ -38,7 +45,12 @@ export function ComingSoon({ launch }: { launch: LaunchSettings }) {
             <p className="animate-fade-up [animation-delay:160ms] mt-6 max-w-2xl mx-auto text-base sm:text-lg text-slate-300 font-light leading-relaxed">{launch.message}</p>
           )}
 
-          {launch.showCountdown && at > 0 && <Countdown at={at} when={launchWhen(launch)} />}
+          {counting && <Countdown at={at} when={launchWhen(launch)} />}
+          {demoHold && (
+            <p className="animate-fade-up [animation-delay:240ms] mt-11 text-sm font-bold uppercase tracking-widest text-brand-200">
+              Opening shortly
+            </p>
+          )}
           {launch.collectEmails && <Notify />}
 
           <p className="animate-fade-up [animation-delay:400ms] mt-12 text-sm text-slate-400">

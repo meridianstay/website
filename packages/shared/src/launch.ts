@@ -90,3 +90,45 @@ export function launchWhen(launch: Pick<LaunchSettings, 'date' | 'time'>): strin
     hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata',
   }).format(at)
 }
+
+/**
+ * What the seed left on a site, counted. A client preview wants all of it; the real website, on the
+ * day it opens, wants none — a visitor who can see fifteen invented farmstays can also try to book
+ * one. The control centre shows this so the question is answered by looking rather than guessing.
+ */
+export interface DemoInventory {
+  accounts: number
+  listings: number
+  bookings: number
+  reviews: number
+  coupons: number
+  promotions: number
+}
+
+export const hasDemoData = (found: DemoInventory | null | undefined): boolean =>
+  !!found && Object.values(found).some((n) => n > 0)
+
+/** "15 listings, 28 bookings and 16 accounts" — only the parts that are actually there. */
+export function demoSummary(found: DemoInventory): string {
+  const parts: string[] = []
+  const say = (n: number, one: string, many = `${one}s`) => n > 0 && parts.push(`${n} ${n === 1 ? one : many}`)
+  say(found.listings, 'listing')
+  say(found.bookings, 'booking')
+  say(found.reviews, 'review')
+  say(found.accounts, 'demo account')
+  say(found.coupons, 'coupon')
+  say(found.promotions, 'host advert')
+  if (!parts.length) return 'nothing'
+  if (parts.length === 1) return parts[0]
+  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
+}
+
+/**
+ * The link an admin can hand to anyone — an investor, a listing owner, a friend — to walk the
+ * website while it is still held behind the countdown. It is a key, not a secret: anyone who has it
+ * is through, and it stays through until `?preview=0` sends them back.
+ */
+export function previewLink(origin: string, path = '/'): string {
+  const base = origin.replace(/\/+$/, '')
+  return `${base}${path}${path.includes('?') ? '&' : '?'}preview=1`
+}
