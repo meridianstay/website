@@ -352,6 +352,30 @@ describe('whose registration a booking is invoiced under', () => {
     assert.ok(after.totals.tax > 0)
   })
 
+  test('the control centre is shown every registration, waiting ones first', async () => {
+    const checked = await createUser('host')
+    const waiting = await createUser('host')
+    const noGst = await createUser('host')
+    await invoiceService.saveHostGst(checked.me, ownerGst)
+    await invoiceService.saveHostGst(waiting.me, { ...ownerGst, gstin: '29ABCDE1234F1Z5', stateCode: '29' })
+    await invoiceService.verifyHostGst(checked.me.id, true)
+
+    const rows = await invoiceService.hostRegistrations()
+    assert.equal(rows.length, 2, 'an owner who entered nothing is not listed')
+    assert.equal(rows[0].hostId, waiting.me.id, 'the one still waiting comes first')
+    assert.equal(rows[0].verifiedAt, null)
+    assert.equal(rows[1].hostId, checked.me.id)
+    assert.ok(rows[1].verifiedAt)
+    // The owner's own name travels with it, so a GSTIN can be checked against who entered it.
+    assert.equal(rows[0].hostName, waiting.me.name)
+    assert.ok(!rows.some((r) => r.hostId === noGst.me.id))
+  })
+
+  test('an owner who never entered a registration is listed nowhere', async () => {
+    await createUser('host')
+    assert.deepEqual(await invoiceService.hostRegistrations(), [])
+  })
+
   test('your team marking a registration as checked', async () => {
     const host = await createUser('host')
     await invoiceService.saveHostGst(host.me, ownerGst)

@@ -252,3 +252,14 @@ export function financialYear(iso: string): string {
 
 export const invoiceNumber = (prefix: string, year: string, serial: number) =>
   `${prefix || 'MS'}/${year}/${String(serial).padStart(4, '0')}`
+
+/**
+ * A client's registration as the control centre sees it: their own details, plus who they are, so
+ * your team can check a GSTIN against the person who entered it without opening another screen.
+ */
+export interface HostRegistration extends HostGst {
+  hostId: number
+  hostName: string
+  /** Their email, or their phone if that is all we hold. */
+  contact: string
+}

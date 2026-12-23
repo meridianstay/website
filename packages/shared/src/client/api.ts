@@ -7,7 +7,7 @@ import type { CurrencySettings } from '../currency'
 import type { DepositSettings, DepositView } from '../deposits'
 import type { DemoInventory, LaunchSettings } from '../launch'
 import type { ListingStatus, UserRole } from '../types'
-import type { AnnouncementSettings, ContentPage, HomepageSettings, PublicSite, SignInSettings, SiteSettings, UploadSettings } from '../content'
+import type { AnnouncementSettings, ContentPage, PublicSite, SignInSettings, SiteSettings, UploadSettings } from '../content'
 import type { CommissionRates, Management } from '../pricing'
 import type { AboutPage, AboutStats } from '../about'
 import type { HomeBlock, HomeLayout } from '../homepage'
@@ -16,7 +16,7 @@ import type { Coupon } from '../offers'
 import type { AdCampaign, AdPlacement, PromotionPlan, PromotionSettings } from '../promotions'
 import type { Campaign, CampaignContent } from '../campaigns'
 import type { CacheReport, CronRun, ServerReport, ServerSettings, StorageUsage } from '../server'
-import type { GstSettings, HostGst, Invoice } from '../gst'
+import type { GstSettings, HostGst, HostRegistration, Invoice } from '../gst'
 import type { AdminAnalytics, AnalyticsReport, AnalyticsSettings, VisitBeacon } from '../analytics'
 import type { Thread, ThreadSummary } from '../messages'
 import type { ClientSite, ClientSiteView, DnsTarget, DomainCheck } from '../clientSite'
@@ -347,7 +347,12 @@ export const adminApi = {
   refreshRates: () => request<{ updated: boolean; source: 'live' | 'fallback'; detail: string; currency: CurrencySettings }>(
     '/admin/currency/refresh', { method: 'POST' }),
   useFallbackRates: () => request<{ currency: CurrencySettings }>('/admin/currency/fallback', { method: 'POST' }),
-  saveHomepage: (value: HomepageSettings) => request<void>('/admin/settings/homepage', { method: 'PUT', json: value }),
+  /*
+   * There is deliberately no `saveHomepage` here. The `homepage` setting is a legacy bridge: its
+   * hero wording seeds the builder's first slide for a site that has never saved a layout
+   * (`withHomeDefaults`), and once one is saved those fields render nowhere. A screen that wrote to
+   * them would appear to work and change nothing. Edit the hero through `saveHomeLayout`.
+   */
   saveAnnouncement: (value: AnnouncementSettings) => request<void>('/admin/settings/announcement', { method: 'PUT', json: value }),
   saveSignIn: (value: SignInSettings) => request<void>('/admin/settings/signIn', { method: 'PUT', json: value }),
   saveUploads: (value: UploadSettings) => request<void>('/admin/settings/uploads', { method: 'PUT', json: value }),
@@ -428,6 +433,7 @@ export const adminApi = {
   user: (id: number) => request<AdminUserDetail>(`/admin/users/${id}`),
   booking: (code: string) => request<AdminBookingDetail>(`/admin/bookings/${encodeURIComponent(code)}`),
 
+  hostRegistrations: () => request<{ registrations: HostRegistration[] }>('/admin/invoices/registrations'),
   verifyHostGst: (hostId: number, verified: boolean) =>
     request<{ registration: HostGst }>(`/admin/invoices/host/${hostId}/verify`, { method: 'POST', json: { verified } }),
   invoiceRegister: (params: { year?: string; month?: string } = {}) =>

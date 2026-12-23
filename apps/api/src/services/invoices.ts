@@ -1,6 +1,6 @@
 import {
   GST_STATES, blankHostGst, defaultGstSettings, isGstin, stateCodeOf, stateName, supplierFor, taxLines,
-  type GstSettings, type Invoice, type Me,
+  type GstSettings, type HostRegistration, type Invoice, type Me,
 } from '@meridian/shared'
 import { bookingsRepo, hostTaxRepo, invoicesRepo, propertiesRepo, usersRepo } from '../repositories'
 import { contentRepo } from '../repositories'
@@ -163,6 +163,39 @@ export const invoiceService = {
       // A changed registration is a new thing for your team to look at.
       verifiedAt: existing?.gstin === gstin ? existing.verifiedAt : null,
     })
+  },
+
+  /**
+   * Every owner who has entered a registration, newest first, with the ones still waiting to be
+   * looked at at the top. Invoices are raised under a registration whether or not anybody has
+   * checked it, so an unchecked one is not broken — it is a queue, not a blockage.
+   */
+  async hostRegistrations(): Promise<HostRegistration[]> {
+    const rows = (await hostTaxRepo.list()).filter((r) => r.gstin)
+    if (!rows.length) return []
+    // Only owners who actually entered a registration, so this stays a short list.
+    const owners = await Promise.all(rows.map((r) => usersRepo.findById(r.hostId)))
+    const named = new Map(owners.filter((u) => !!u).map((u) => [u!.id, u!]))
+    return rows
+      .map((r) => {
+        const owner = named.get(r.hostId)
+        return {
+          hostId: r.hostId,
+          hostName: owner?.name ?? `Owner #${r.hostId}`,
+          contact: owner?.email ?? owner?.phone ?? '',
+          gstin: r.gstin,
+          legalName: r.legalName,
+          address: r.address,
+          stateCode: r.stateCode,
+          verifiedAt: r.verifiedAt,
+          updatedAt: r.updatedAt,
+        }
+      })
+      .sort((a, b) => {
+        // Waiting first; within each group, the most recently changed first.
+        if (!a.verifiedAt !== !b.verifiedAt) return a.verifiedAt ? 1 : -1
+        return b.updatedAt.localeCompare(a.updatedAt)
+      })
   },
 
   /** Your team marking a client's registration as checked. */

@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Avatar, PageHeader, Panel, PhotoUpload, useAuth } from '@meridian/ui'
+import { useEffect, useState } from 'react'
+import { Avatar, PageHeader, Panel, PhotoUpload, readPushState, subscribeToPush, unsubscribeFromPush, useAuth, type PushState } from '@meridian/ui'
 import { formatDate } from '@meridian/shared'
 import { ApiError, api, appLink } from '@meridian/shared/client'
 
@@ -79,6 +79,8 @@ export function Profile() {
           </button>
         </Panel>
 
+        <Notifications />
+
         <Panel title="Your data">
           <p className="text-sm text-slate-600">
             BookYourGetaway keeps your name, how you sign in, your bookings and the reviews you have written. Owners see your name
@@ -94,6 +96,68 @@ export function Profile() {
         </Panel>
       </div>
     </>
+  )
+}
+
+/**
+ * Turning notifications off, which until now could only be done in browser settings — the site
+ * could ask to send them and had no way to stop.
+ *
+ * Everything shown here is read from the browser, not remembered by us, because permission can be
+ * withdrawn in its settings without the page hearing about it. And it is per-browser: switching off
+ * here stops this one, not a phone the same person signed in on.
+ */
+function Notifications() {
+  const [state, setState] = useState<PushState | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  const read = () => { readPushState().then(setState).catch(() => setState(null)) }
+  useEffect(read, [])
+
+  if (!state || !state.supported) return null
+
+  const change = async (on: boolean) => {
+    setBusy(true)
+    setFailed(false)
+    const ok = on ? await subscribeToPush() : await unsubscribeFromPush()
+    setFailed(!ok)
+    setState(await readPushState())
+    setBusy(false)
+  }
+
+  const blocked = state.permission === 'denied'
+
+  return (
+    <Panel title="Notifications" subtitle="About your own bookings — a request answered, a stay confirmed, a deposit returned. Never offers.">
+      <div className="flex flex-wrap items-center gap-4">
+        <p className="text-sm text-slate-600 flex-1 min-w-[15rem]">
+          <i className={`fa-solid fa-bell mr-2 ${state.subscribed ? 'text-brand-600' : 'text-slate-300'}`} aria-hidden="true"></i>
+          {blocked
+            ? 'This browser is blocking notifications. Only you can undo that, in its own site settings — we cannot ask again from here.'
+            : state.subscribed
+              ? 'On for this browser. Turning them off stops them here; a phone you signed in on separately keeps its own setting.'
+              : 'Off for this browser. Turn them on and your browser will ask you to confirm.'}
+        </p>
+        {!blocked && (
+          <button
+            type="button" disabled={busy} onClick={() => change(!state.subscribed)}
+            className={`shrink-0 font-bold py-2.5 px-5 rounded-2xl text-sm disabled:bg-slate-300 disabled:text-white ${
+              state.subscribed
+                ? 'text-rose-600 border border-rose-200 bg-rose-50 hover:bg-rose-100'
+                : 'bg-brand-600 hover:bg-brand-700 text-white'
+            }`}
+          >
+            {busy ? 'Working…' : state.subscribed ? 'Turn off' : 'Turn on'}
+          </button>
+        )}
+      </div>
+      {failed && (
+        <p role="alert" className="text-xs text-rose-600 font-semibold mt-3">
+          That did not go through. If you have just refused the browser’s own prompt, it will not ask again until you allow this site in its settings.
+        </p>
+      )}
+    </Panel>
   )
 }
 

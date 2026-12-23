@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ErrorNote, PageHeader, Panel, Spinner } from '@meridian/ui'
-import { GST_STATES, defaultGstSettings, financialYear, formatPrice, isGstin, type GstSettings, type Invoice } from '@meridian/shared'
+import { GST_STATES, defaultGstSettings, financialYear, formatPrice, isGstin, stateName, type GstSettings, type HostRegistration, type Invoice } from '@meridian/shared'
 import { ApiError, adminApi } from '@meridian/shared/client'
 
 // The tax register, and the registration the invoices are raised under. What your accountant files
@@ -90,9 +90,119 @@ export function Invoices() {
       </Panel>
 
       <div className="mt-8">
+        <Registrations />
+      </div>
+
+      <div className="mt-8">
         <GstForm settings={settings} onSaved={load} />
       </div>
     </>
+  )
+}
+
+/**
+ * The owners who have entered their own GST registration, waiting ones first.
+ *
+ * Invoices are raised under a registration whether or not anybody here has looked at it, so this is
+ * a queue and not a blockage — marking one checked records that a person compared the GSTIN against
+ * the name it is registered to. Changing a GSTIN clears the mark, because it is a new thing to look
+ * at rather than the same one again.
+ */
+function Registrations() {
+  const [rows, setRows] = useState<HostRegistration[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState<number | null>(null)
+
+  const load = () => {
+    setError(null)
+    adminApi.hostRegistrations().then((r) => setRows(r.registrations)).catch((e) => setError(e.message))
+  }
+  useEffect(load, [])
+
+  const mark = async (hostId: number, verified: boolean) => {
+    setBusy(hostId)
+    setError(null)
+    try {
+      const { registration } = await adminApi.verifyHostGst(hostId, verified)
+      setRows((current) => (current ?? []).map((r) => (r.hostId === hostId ? { ...r, verifiedAt: registration.verifiedAt } : r)))
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (error && !rows) return <ErrorNote message={error} onRetry={load} />
+  if (!rows) return <Panel title="Owner registrations"><Spinner /></Panel>
+
+  const waiting = rows.filter((r) => !r.verifiedAt).length
+
+  return (
+    <Panel title="Owner registrations">
+      <p className="text-sm text-slate-500 mb-4">
+        Owners who raise invoices under their own GST number.{' '}
+        {rows.length === 0
+          ? 'None have entered one yet — until they do, their bookings are invoiced under BookYourGetaway’s registration.'
+          : waiting > 0
+            ? `${waiting} ${waiting === 1 ? 'is' : 'are'} waiting to be looked at. Invoices are raised under a registration either way; checking it only records that somebody compared the number against the name.`
+            : 'All checked. Changing a number clears its mark, so it comes back here.'}
+      </p>
+
+      {rows.length > 0 && (
+        <div className="overflow-x-auto -mx-5 sm:mx-0">
+          <table className="w-full text-sm min-w-[42rem]">
+            <thead>
+              <tr className="text-left text-xs uppercase text-slate-500 border-b border-slate-100">
+                <th className="py-2 px-5 sm:px-3 font-bold">Owner</th>
+                <th className="py-2 px-3 font-bold">GSTIN</th>
+                <th className="py-2 px-3 font-bold">Registered to</th>
+                <th className="py-2 px-3 font-bold">State</th>
+                <th className="py-2 px-3 font-bold text-right">Checked</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.hostId} className="border-b border-slate-50 last:border-0 align-top">
+                  <td className="py-3 px-5 sm:px-3">
+                    <span className="font-semibold text-slate-900">{r.hostName}</span>
+                    {r.contact && <span className="block text-xs text-slate-500">{r.contact}</span>}
+                  </td>
+                  <td className="py-3 px-3 font-mono text-xs text-slate-700">{r.gstin}</td>
+                  <td className="py-3 px-3 text-slate-700">
+                    {r.legalName}
+                    {r.address && <span className="block text-xs text-slate-400">{r.address}</span>}
+                  </td>
+                  <td className="py-3 px-3 text-slate-600 text-xs">{stateName(r.stateCode) || r.stateCode}</td>
+                  <td className="py-3 px-3 text-right whitespace-nowrap">
+                    {r.verifiedAt ? (
+                      <>
+                        <span className="block text-xs font-semibold text-brand-700">
+                          <i className="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>{when(r.verifiedAt)}
+                        </span>
+                        <button
+                          type="button" disabled={busy === r.hostId} onClick={() => mark(r.hostId, false)}
+                          className="text-xs font-bold text-slate-500 hover:text-rose-700 disabled:text-slate-300 mt-1"
+                        >
+                          {busy === r.hostId ? 'Working…' : 'Undo'}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button" disabled={busy === r.hostId} onClick={() => mark(r.hostId, true)}
+                        className="bg-brand-600 hover:bg-brand-700 disabled:bg-slate-300 text-white text-xs font-bold py-2 px-4 rounded-xl"
+                      >
+                        {busy === r.hostId ? 'Marking…' : 'Mark checked'}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {error && <p role="alert" className="text-xs text-rose-600 font-semibold mt-3">{error}</p>}
+    </Panel>
   )
 }
 

@@ -2,6 +2,23 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.60.0 — 2026-12-24
+
+### Four things the server could already do, that no screen could
+A survey of every panel against the API found no half-built pages and no stubs — but four capabilities finished on the server, tested, and reachable by nobody. Each had the far half already built and waiting, which is the tell: somebody meant to come back.
+
+- **Owner GST registrations can finally be checked.** An owner enters their GST number, the host portal shows whether your team has looked at it, and the record has always carried the date — but nothing could ever set it, so every registration read as unchecked for ever. Tax invoices now lists them, the ones still waiting at the top, with the owner's name and contact beside the number so it can be checked against the person who entered it. Changing a number puts it back in the queue.
+- **Payouts can ask the bank now instead of waiting for tomorrow.** A transfer sits in a queue and settles later, so "sent" is rarely the end of it. The daily job has always chased these; the screen whose own code comment said it did never had the button. It does now, and reports what moved.
+- **Guest and owner conversations are readable, and your team can step into one.** Both sides already drew a message from us in its own dark bubble, labelled — the control centre was the only place with no way to send one. Searchable by guest, owner, stay or words said. Reading a conversation does not mark it read for the two people in it.
+- **Notifications can be turned off.** A guest could allow them and then had no way back except their browser's own settings. Their profile now says plainly whether this browser has them on, and switches them off. Permission itself is left alone, because only the person can withdraw that and taking it away would make turning them on again impossible from inside the page.
+
+### Technical
+- The survey is worth recording: 198 API routes, every one reachable from a panel except the three cron endpoints, the iCal feed and the two SEO files, which are for machines. Of 202 client methods, four were never called from any app — the four above. No TODO or FIXME markers anywhere, no placeholder or "coming soon" screens, and no page missing from its app's routes.
+- `hostRegistrations()` joins each registration to its owner by looking up only the owners who entered one, so the list stays short rather than loading every host.
+- Push moved from `apps/website/src/lib/push.ts` into `@meridian/ui`, because the account panel needs the same state and the half that turns it off. The website's module re-exports it, so its own imports read as before. State is read from the browser on every view rather than remembered, since permission can be withdrawn in browser settings without the page hearing about it.
+- Turning push off unsubscribes in the browser first and forgets the endpoint on the server second: in that order nothing can arrive even if the second call never lands.
+- `adminApi.saveHomepage` is gone. The `homepage` setting is a legacy bridge whose hero wording seeds the builder's first slide for a site that has never saved a layout; once one is saved those fields render nowhere, so a screen writing to them would have looked like it worked and changed nothing. The setting itself stays — `withHomeDefaults` still needs it.
+
 ## 0.59.4 — 2026-12-16
 
 ### A preview link to hand out, and no demo stays on the website when it opens

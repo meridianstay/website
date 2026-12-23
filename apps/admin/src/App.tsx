@@ -16,6 +16,7 @@ const Deposits = lazy(() => import('./pages/Deposits').then((m) => ({ default: m
 const Coupons = lazy(() => import('./pages/Coupons').then((m) => ({ default: m.Coupons })))
 const Promotions = lazy(() => import('./pages/Promotions').then((m) => ({ default: m.Promotions })))
 const Messages = lazy(() => import('./pages/Messages').then((m) => ({ default: m.Messages })))
+const Conversations = lazy(() => import('./pages/Conversations').then((m) => ({ default: m.Conversations })))
 const Website = lazy(() => import('./pages/Website').then((m) => ({ default: m.Website })))
 const PageEditor = lazy(() => import('./pages/PageEditor').then((m) => ({ default: m.PageEditor })))
 const AboutEditor = lazy(() => import('./pages/AboutEditor').then((m) => ({ default: m.AboutEditor })))
@@ -46,6 +47,7 @@ const nav: NavItem[] = [
   { group: 'Marketplace', to: '/deposits', label: 'Deposit claims', icon: 'shield-halved' },
   { group: 'Marketplace', to: '/users', label: 'Users', icon: 'users' },
   { group: 'Marketplace', to: '/messages', label: 'Messages', icon: 'envelope' },
+  { group: 'Marketplace', to: '/conversations', label: 'Conversations', icon: 'comments' },
 
   { group: 'Clients', to: '/client-sites', label: 'Client websites', icon: 'globe' },
   { group: 'Clients', to: '/subscriptions', label: 'Subscriptions', icon: 'wallet' },
@@ -89,6 +91,7 @@ export default function App() {
                   <Route path="coupons" element={<Suspense fallback={<BrandLoader />}><Coupons /></Suspense>} />
                   <Route path="promotions" element={<Suspense fallback={<BrandLoader />}><Promotions /></Suspense>} />
                   <Route path="messages" element={<Suspense fallback={<BrandLoader />}><Messages /></Suspense>} />
+                  <Route path="conversations" element={<Suspense fallback={<BrandLoader />}><Conversations /></Suspense>} />
                   <Route path="website" element={<Suspense fallback={<BrandLoader />}><Website /></Suspense>} />
                   <Route path="website/about" element={<Suspense fallback={<BrandLoader />}><AboutEditor /></Suspense>} />
                   <Route path="website/homepage" element={<Suspense fallback={<BrandLoader />}><HomepageEditor /></Suspense>} />

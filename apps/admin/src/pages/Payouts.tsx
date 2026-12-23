@@ -15,6 +15,8 @@ export function Payouts() {
   const [revealed, setRevealed] = useState<{ hostId: number; holder: string; accountNumber: string; ifsc: string; bankName: string } | null>(null)
   /** Whether a payout can be sent from here, or has to be made by hand and recorded afterwards. */
   const [automatic, setAutomatic] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const [checked, setChecked] = useState<{ checked: number; paid: number; failed: number } | null>(null)
 
   const load = useCallback(() => {
     setError(null)
@@ -60,6 +62,48 @@ export function Payouts() {
       </div>
 
       {error && <div className="mb-6"><ErrorNote message={error} /></div>}
+
+      {automatic && sending.length > 0 && (
+        /*
+         * RazorpayX queues a transfer and settles it later, so the reply to "send" is rarely the end
+         * of the story. The daily job asks the bank what became of these; this is the same question
+         * asked now, for when somebody is standing here waiting to know.
+         */
+        <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 flex flex-wrap items-center gap-3">
+          <p className="text-sm text-slate-700 flex-1 min-w-[16rem]">
+            <i className="fa-solid fa-hourglass-half text-amber-600 mr-2" aria-hidden="true"></i>
+            <span className="font-bold text-slate-900">{sending.length} {sending.length === 1 ? 'payout is' : 'payouts are'} with the bank.</span>{' '}
+            The daily job checks on these by itself. Ask now if you would rather not wait.
+          </p>
+          <button
+            type="button" disabled={checking}
+            onClick={async () => {
+              setChecking(true)
+              setError(null)
+              setChecked(null)
+              try {
+                const result = await adminApi.reconcilePayouts()
+                setChecked(result)
+                if (result.paid || result.failed) load()
+              } catch (e) {
+                setError((e as Error).message)
+              } finally {
+                setChecking(false)
+              }
+            }}
+            className="bg-slate-800 hover:bg-slate-700 disabled:bg-slate-400 text-white font-bold py-2.5 px-5 rounded-xl text-sm"
+          >
+            {checking ? 'Asking the bank…' : 'Check with the bank'}
+          </button>
+          {checked && (
+            <p role="status" className="w-full text-xs font-semibold text-slate-600">
+              {checked.paid === 0 && checked.failed === 0
+                ? `Asked about ${checked.checked} ${checked.checked === 1 ? 'payout' : 'payouts'} — the bank has not settled any of them yet.`
+                : `${checked.paid} settled${checked.failed ? `, ${checked.failed} came back failed` : ''}.`}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="space-y-6">
         <Panel title="Hosts waiting to be paid" subtitle="Create a payout, transfer the money from your own bank, then record the reference below.">

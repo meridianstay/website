@@ -275,6 +275,7 @@ const rowKey = (raw: string | undefined) => {
 }
 
 // ─── Tax invoices ────────────────────────────────────────────────────────────
+adminRoutes.get('/admin/invoices/registrations', async (c) => c.json({ registrations: await invoiceService.hostRegistrations() }))
 adminRoutes.post('/admin/invoices/host/:hostId/verify', async (c) =>
   c.json({ registration: await invoiceService.verifyHostGst(Number(c.req.param('hostId')), (await body(c)).verified !== false) }))
 adminRoutes.get('/admin/invoices', async (c) =>
