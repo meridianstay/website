@@ -9,6 +9,7 @@ import type { CampaignDoc } from '../repositories/promotions'
 import { AppError, notFound } from '../http/errors'
 import { collect, str } from '../http/validate'
 import { paymentGateway, paymentsService } from './payments'
+import { isDemoOwned } from '../store/demoVisibility'
 
 // Hosts pay by the day to promote a listing. Our team approves each campaign before it runs.
 
@@ -187,7 +188,7 @@ export const promotionService = {
    * Promoted listings for a placement, newest campaigns rotated so everyone gets a turn.
    * Counts one impression for each campaign returned.
    */
-  async promoted(placement: AdPlacement, viewer: Viewer & { type?: string } = {}): Promise<(PropertySummary & { promotionId: number })[]> {
+  async promoted(placement: AdPlacement, viewer: Viewer & { type?: string; demo?: boolean } = {}): Promise<(PropertySummary & { promotionId: number })[]> {
     const today = todayISO()
     await refreshSoon(today)
     const live = (await promotionsRepo.liveFor(placement, today)).filter((c) => isLiveToday(c, today))
@@ -202,6 +203,8 @@ export const promotionService = {
       if (taken >= (plan?.slots ?? 1)) continue
       const p = await propertiesRepo.get(c.propertyId)
       if (!p || p.status !== 'Approved') continue
+      // A seeded advert is still a live campaign; it is just not for this visitor's eyes.
+      if (!viewer.demo && (await isDemoOwned(p.hostId))) continue
       if (viewer.type && p.type !== viewer.type) continue
       const target = { city: p.city, region: p.region, lat: p.lat, lng: p.lng }
       if (!reaches(c.reach ?? 'everywhere', target, viewer, (a, b) => distanceKm(a, b))) continue

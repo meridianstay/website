@@ -255,11 +255,7 @@ export const defaultPages: ContentPage[] = Object.entries(pages).map(([slug, p])
 export const PRIVATE_SETTING_KEYS = ['notifications', 'payouts', 'promotions', 'server', 'subscriptions', 'gst'] as const
 
 /** What GET /api/site returns: the public settings plus whether online payment (Razorpay) is on. */
-/**
- * `demoHold` is not a setting and cannot be edited: the server raises it when a site would open
- * itself by date while the seed's listings are still on it. See `apps/api/src/routes/site.ts`.
- */
-export type PublicSite = Omit<SiteSettings, (typeof PRIVATE_SETTING_KEYS)[number]> & { paymentsOnline: boolean; demoHold: boolean }
+export type PublicSite = Omit<SiteSettings, (typeof PRIVATE_SETTING_KEYS)[number]> & { paymentsOnline: boolean }
 
 /** Drops the private sections. Used by the API on the way out, so nothing has to remember to. */
 export function publicSettings(settings: SiteSettings): Omit<SiteSettings, (typeof PRIVATE_SETTING_KEYS)[number]> {
@@ -268,4 +264,4 @@ export function publicSettings(settings: SiteSettings): Omit<SiteSettings, (type
   return out as Omit<SiteSettings, (typeof PRIVATE_SETTING_KEYS)[number]>
 }
 
-export const defaultPublicSite: PublicSite = { ...publicSettings(defaultSiteSettings), paymentsOnline: false, demoHold: false }
+export const defaultPublicSite: PublicSite = { ...publicSettings(defaultSiteSettings), paymentsOnline: false }

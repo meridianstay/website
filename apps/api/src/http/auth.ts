@@ -1,6 +1,7 @@
 import type { Context, MiddlewareHandler } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
-import type { Me, UserRole } from '@meridian/shared'
+import { beforeLaunch, type Me, type UserRole } from '@meridian/shared'
+import { contentRepo } from '../repositories/content'
 import { authService, type Portal } from '../services/auth'
 
 export type AppEnv = { Variables: { user: Me | null; uid: string | null } }
@@ -42,6 +43,26 @@ export const requireRole = (...roles: UserRole[]): MiddlewareHandler<AppEnv> => 
   if (!user) return c.json({ error: 'Please log in to continue.' }, 401)
   if (!roles.includes(user.role)) return c.json({ error: 'You don’t have access to this area.' }, 403)
   await next()
+}
+
+/**
+ * Whether this viewer may see the seed's demo content.
+ *
+ * Two kinds of people may on sight: somebody signed in with one of the demo accounts, which is the
+ * whole point of keeping them, and your own team, who need to see what is on the site before
+ * deciding whether to clear it.
+ *
+ * And everybody, while the website is still held behind its countdown. Anyone through the shutter
+ * before opening day arrived with the preview key or is an admin, and a preview of an empty
+ * marketplace shows a client nothing — the link is handed out precisely so the demo content can be
+ * walked through. It falls away by itself on opening day, with no switch to remember, and it hands
+ * out nothing extra: after that, `?preview=1` unlocks no content it did not already have.
+ *
+ * Settings are cached, so the extra read costs nothing in ordinary traffic.
+ */
+export async function seesDemo(c: Context<AppEnv>): Promise<boolean> {
+  if (c.get('uid')?.startsWith('demo-') || c.get('user')?.role === 'admin') return true
+  return beforeLaunch((await contentRepo.settings()).launch)
 }
 
 /** The signed-in user; only call after requireUser/requireRole. */

@@ -4,10 +4,12 @@ import { auth } from './firebase'
 import { C, col, datesOf, daysOf, firestore, nightsOf } from './seedHelpers'
 import { newBookingCode } from '../services/bookings'
 import { reviewerName } from '../services/reviews'
+import { forgetDemoAccounts } from './demoVisibility'
 
 // Demo data for development and client previews. Everything is fictional.
 // Dates are relative to the day the seed runs, so there are always past and upcoming stays.
-// Every demo account signs in with a test phone number (see DEMO_PHONES) and the code DEMO_OTP.
+// Every demo account signs in with a test phone number (the `phone` of each entry in `users`
+// below, +919000000001 upwards) and the code DEMO_OTP.
 
 /** Code for the demo test phone numbers (add them in Firebase: Authentication → Sign-in method → Phone). */
 export const DEMO_OTP = '123456'
@@ -536,6 +538,8 @@ export async function seed(log = console.log, force = false): Promise<boolean> {
   })
 
   await w.close()
+  // The website decides what to hide from the accounts list; it must not answer from a stale one.
+  forgetDemoAccounts()
   log(`Seeded demo data: ${users.length} users, ${properties.length} listings, ${bookings.length} bookings. Demo sign-in code: ${DEMO_OTP}.`)
   return true
 }

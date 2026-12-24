@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, useRef } from 'react'
 import { usePlace } from '../lib/place'
 import { defaultHomeLayout, type HomeLayout, type PropertySummary } from '@meridian/shared'
 import { api } from '@meridian/shared/client'
-import { ErrorNote, useLanguage } from '@meridian/ui'
+import { ErrorNote, useAuth, useLanguage } from '@meridian/ui'
 import { Hero } from '../components/Hero'
 import { HomeSection } from '../components/HomeSections'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
@@ -10,6 +10,7 @@ import { useDocumentTitle } from '../lib/useDocumentTitle'
 /** The homepage, arranged in the control center (Website content → Homepage). */
 export function Home() {
   const { lang } = useLanguage()
+  const { user } = useAuth()
   const langRef = useRef(lang)
   langRef.current = lang
   useDocumentTitle(null)
@@ -35,14 +36,16 @@ export function Home() {
     api.promoted('home', { where: place?.name, lat: place?.lat, lng: place?.lng }).then((r) => setPromoted(r.properties)).catch(() => {})
   }, [data, place])
 
-  // Refetched when the reader changes language, because the headings are written in the control centre.
+  // Refetched when the reader changes language, because the headings are written in the control
+  // centre — and when somebody signs in or out, because which stays the rows may show follows the
+  // viewer (a demo sign-in sees the sample content; see `seesDemo` on the server).
   const load = useCallback(() => {
     setError(null)
     // Ignore a reply for a language the reader has already moved on from, or a slow English
     // response would land after the Hindi one and put the page back into English.
     const asked = lang
     api.home(asked).then((r) => { if (asked === langRef.current) setData(r) }).catch((e) => setError(e.message))
-  }, [lang])
+  }, [lang, user?.id])
   useEffect(load, [load])
 
   // Until the layout arrives, show the hero's first slide and placeholder rows.

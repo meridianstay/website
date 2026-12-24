@@ -7,14 +7,14 @@ import { PROPERTY_TYPES } from './listings'
 
 // Homepage builder: stores the layout and runs each "Stays" section's rule.
 
-/** The listings a "Stays" section shows. */
-export async function staysFor(block: HomeBlock): Promise<PropertySummary[]> {
+/** The listings a "Stays" section shows. `showDemo` follows the viewer; see `seesDemo`. */
+export async function staysFor(block: HomeBlock, showDemo = false): Promise<PropertySummary[]> {
   const limit = Math.min(Math.max(block.limit || 6, HOME_LIMITS.minStays), HOME_LIMITS.maxStays)
-  const q: SearchQuery & { limit: number } = { limit, sort: 'rating' }
+  const q: SearchQuery & { limit: number; demo: boolean } = { limit, sort: 'rating', demo: showDemo }
   switch (block.rule) {
     case 'featured': {
-      const featured = await propertiesRepo.search({ featured: true, limit })
-      return featured.length ? featured : propertiesRepo.search({ sort: 'newest', limit })
+      const featured = await propertiesRepo.search({ featured: true, limit, demo: showDemo })
+      return featured.length ? featured : propertiesRepo.search({ sort: 'newest', limit, demo: showDemo })
     }
     case 'top_rated': break
     case 'newest': q.sort = 'newest'; break
@@ -42,11 +42,11 @@ export const homepageService = {
   },
 
   /** The layout plus the stays for every switched-on "Stays" section, for the website. */
-  async forWebsite() {
+  async forWebsite(showDemo = false) {
     const layout = await contentRepo.home()
     const blocks = layout.blocks.filter((b) => b.enabled)
     const stays: Record<string, PropertySummary[]> = {}
-    await Promise.all(blocks.filter((b) => b.type === 'stays').map(async (b) => { stays[b.id] = await staysFor(b) }))
+    await Promise.all(blocks.filter((b) => b.type === 'stays').map(async (b) => { stays[b.id] = await staysFor(b, showDemo) }))
     return { layout: { ...layout, blocks }, stays }
   },
 

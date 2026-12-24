@@ -10,15 +10,15 @@ import { Logo } from '@meridian/ui'
  * address early should leave knowing when to return, and an owner who found it should be able to
  * start putting their property up today rather than being told to wait.
  */
-/**
- * `demoHold` means the opening moment has already passed and the server is holding the shutter
- * down anyway, because the demo listings have not been cleared yet. The clock must not be drawn in
- * that state: it would read all zeroes, and its own "let them in when it reaches zero" reload would
- * fire on every tick and trap the visitor in a reload loop.
- */
-export function ComingSoon({ launch, demoHold = false }: { launch: LaunchSettings; demoHold?: boolean }) {
+export function ComingSoon({ launch }: { launch: LaunchSettings }) {
   const at = launchAt(launch)
-  const counting = launch.showCountdown && at > 0 && !demoHold
+  /*
+   * Never draw the clock on a moment that has already gone: it would read all zeroes, and its own
+   * "let them in when it reaches zero" reload would fire on every tick and trap the visitor in a
+   * reload loop. Ordinarily the shutter is already up by then, but a clock stopped at zero is the
+   * one state this page must not render.
+   */
+  const counting = launch.showCountdown && at > Date.now()
   return (
     <div className="relative min-h-screen isolate flex flex-col text-white">
       <img src={launch.image || galleryImages.mountainDeck} alt="" className="absolute inset-0 -z-10 w-full h-full object-cover animate-ken-burns" />
@@ -46,11 +46,6 @@ export function ComingSoon({ launch, demoHold = false }: { launch: LaunchSetting
           )}
 
           {counting && <Countdown at={at} when={launchWhen(launch)} />}
-          {demoHold && (
-            <p className="animate-fade-up [animation-delay:240ms] mt-11 text-sm font-bold uppercase tracking-widest text-brand-200">
-              Opening shortly
-            </p>
-          )}
           {launch.collectEmails && <Notify />}
 
           <p className="animate-fade-up [animation-delay:400ms] mt-12 text-sm text-slate-400">

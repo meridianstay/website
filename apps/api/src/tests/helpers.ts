@@ -5,6 +5,7 @@ import { bookingsRepo, contentRepo, propertiesRepo, toMe, usersRepo, type UserDo
 import { listingService } from '../services/listings'
 import { newBookingCode } from '../services/bookings'
 import { AppError } from '../http/errors'
+import { forgetDemoAccounts } from '../store/demoVisibility'
 
 // Tests run against their own Firebase emulators (see firebase.test.json and `npm test`).
 if (!projectId.endsWith('-test') || !process.env.FIRESTORE_EMULATOR_HOST) {
@@ -21,6 +22,8 @@ export async function resetDatabase() {
   await contentRepo.ensureDefaults()
   await col(C.amenities).doc('Wifi').set({ name: 'Wifi', icon: 'wifi', order: 0 })
   await col(C.amenities).doc('Garden').set({ name: 'Garden', icon: 'seedling', order: 1 })
+  // The demo-account list is cached for a minute; a wiped database must not be read through it.
+  forgetDemoAccounts()
 }
 
 export interface TestUser { me: Me; uid: string; doc: UserDoc }

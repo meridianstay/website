@@ -2,6 +2,7 @@ import type { HostStats } from '@meridian/shared'
 import { RENEWAL_WARNING_DAYS, daysLeft, defaultPayouts, payableUpTo, subscriptionActive, withPlanDefaults, type AboutStats, type AdminStats } from '@meridian/shared'
 import { C, all, col } from '../store/db'
 import { cached } from '../store/cache'
+import { dropDemo } from '../store/demoVisibility'
 import { promotionsRepo } from './promotions'
 import { subscriptionsRepo } from './subscriptions'
 import { clientSitesRepo } from './clientSites'
@@ -140,22 +141,32 @@ export const statsRepo = {
     }
   },
 
-  /** Live figures for the About us page. Counted across every listing and booking, so cached. */
-  async forAbout(): Promise<AboutStats> {
-    return cached('stats', 'about', async () => this.aboutStats())
+  /**
+   * Live figures for the About us page. Counted across every listing and booking, so cached.
+   *
+   * A visitor is told how many stays they can actually reach, so the seed's are left out of the
+   * public count; your own team is shown the full figure. The two are cached apart, or whichever
+   * screen asked first would answer for both.
+   */
+  async forAbout(showDemo = false): Promise<AboutStats> {
+    return cached('stats', showDemo ? 'about:all' : 'about', async () => this.aboutStats(showDemo))
   },
 
-  async aboutStats(): Promise<AboutStats> {
-    const [live, bookings] = await Promise.all([
+  async aboutStats(showDemo = false): Promise<AboutStats> {
+    const [all_, bookings] = await Promise.all([
       all<PropertyDoc>(col(C.properties).where('status', '==', 'Approved')),
       all<BookingDoc>(col(C.bookings)).then((r) => r.map(withDefaults)),
     ])
+    const live = await dropDemo(all_, showDemo)
+    // Nights are counted only on the stays this viewer can see, so the figures agree with each other.
+    const visible = new Set(live.map((p) => p.id))
+    const counted = showDemo ? bookings : bookings.filter((b) => visible.has(b.propertyId))
     return {
       liveStays: live.length,
       hosts: new Set(live.map((p) => p.hostId)).size,
       destinations: new Set(live.map((p) => `${p.city}|${p.region}`)).size,
       states: new Set(live.map((p) => p.region)).size,
-      guestNights: bookings.filter((b) => keptMinor(b) > 0 || b.status === 'Confirmed').reduce((n, b) => n + b.nights, 0),
+      guestNights: counted.filter((b) => keptMinor(b) > 0 || b.status === 'Confirmed').reduce((n, b) => n + b.nights, 0),
       managedStays: live.filter((p) => p.management === 'managed').length,
     }
   },

@@ -3,6 +3,7 @@ import type { Transaction } from 'firebase-admin/firestore'
 import { C, all, col, daysOf, firestore, nextId, nightsOf, nowISO } from '../store/db'
 import { busyPeriods, type DaySlot, type NightLock } from './schedule'
 import { amenitiesRepo } from './amenities'
+import { dropDemo } from '../store/demoVisibility'
 
 // Collection: properties/{id}, with properties/{id}/nights/{date} marking each booked or blocked night.
 
@@ -91,7 +92,18 @@ const SORTS: Record<string, (a: PropertyDoc, b: PropertyDoc) => number> = {
   newest: (a, b) => (b.approvedAt ?? b.createdAt).localeCompare(a.approvedAt ?? a.createdAt) || b.id - a.id,
 }
 
-type Filters = Required<Pick<SearchQuery, 'limit'>> & Omit<SearchQuery, 'limit'>
+type Filters = Required<Pick<SearchQuery, 'limit'>> & Omit<SearchQuery, 'limit'> & {
+  /** Show the seed's listings too. Off unless the viewer is a demo sign-in or your own team. */
+  demo?: boolean
+}
+
+/**
+ * Every live listing a given viewer may see. The four public reads below all start here, so the
+ * seed's stays are kept out of search, destinations, the place list and "similar stays" in one
+ * place rather than four.
+ */
+const approved = async (showDemo = false): Promise<PropertyDoc[]> =>
+  dropDemo(await readProps(col(C.properties).where('status', '==', 'Approved')), showDemo)
 
 export const propertiesRepo = {
   async get(id: number, tx?: Transaction) {
@@ -110,7 +122,7 @@ export const propertiesRepo = {
 
   /** Live listings matching the filters; with dates, only stays free for the whole range. */
   async search(f: Filters): Promise<PropertySummary[]> {
-    let rows = await readProps(col(C.properties).where('status', '==', 'Approved'))
+    let rows = await approved(f.demo)
     const where = f.where?.toLowerCase()
     // "BMG007" finds the listing with that code.
     const codeId = f.where ? parsePropertyCode(f.where) : null
@@ -134,8 +146,8 @@ export const propertiesRepo = {
   },
 
   /** Towns and states with live stays, most stays first. */
-  async destinations(): Promise<Destination[]> {
-    const rows = (await readProps(col(C.properties).where('status', '==', 'Approved'))).sort((a, b) => b.ratingAvg - a.ratingAvg)
+  async destinations(showDemo = false): Promise<Destination[]> {
+    const rows = (await approved(showDemo)).sort((a, b) => b.ratingAvg - a.ratingAvg)
     const groups = new Map<string, { d: Destination; pts: PropertyDoc[] }>()
     const add = (key: string, make: () => Destination, p: PropertyDoc) => {
       const g = groups.get(key) ?? { d: make(), pts: [] }
@@ -158,8 +170,8 @@ export const propertiesRepo = {
       .sort((a, b) => b.stays - a.stays || a.name.localeCompare(b.name))
   },
 
-  async locations() {
-    const rows = await readProps(col(C.properties).where('status', '==', 'Approved'))
+  async locations(showDemo = false) {
+    const rows = await approved(showDemo)
     return [...new Set(rows.map((p) => `${p.city}, ${p.region}`))].sort()
   },
 
@@ -193,8 +205,8 @@ export const propertiesRepo = {
   },
 
   /** Up to 4 live stays to suggest: the same type nearby first, then anything nearby. */
-  async similar(p: PropertyDoc): Promise<PropertySummary[]> {
-    const rows = (await readProps(col(C.properties).where('status', '==', 'Approved'))).filter((o) => o.id !== p.id)
+  async similar(p: PropertyDoc, showDemo = false): Promise<PropertySummary[]> {
+    const rows = (await approved(showDemo)).filter((o) => o.id !== p.id)
     const score = (o: PropertyDoc) => distanceKm(p, o) + (o.type === p.type ? 0 : 400)
     return rows.sort((a, b) => score(a) - score(b)).slice(0, 4).map((p) => toPropertySummary(p))
   },

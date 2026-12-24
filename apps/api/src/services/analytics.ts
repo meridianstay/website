@@ -274,7 +274,7 @@ async function seoReport(from: string, to: string): Promise<SeoReport> {
   const [properties, pages, destinations, days, settings] = await Promise.all([
     all<PropertyDoc>(col(C.properties)),
     contentRepo.allPages(),
-    propertiesRepo.destinations(),
+    propertiesRepo.destinations(true),
     analyticsRepo.range('marketplace', from, to),
     analyticsSettings(),
   ])

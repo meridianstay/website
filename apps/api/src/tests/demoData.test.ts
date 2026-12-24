@@ -6,13 +6,14 @@ import { clearDemoData, demoDataPresent, demoInventory } from '../store/demoData
 import { C, col, nowISO } from '../store/db'
 import { contentService } from '../services/content'
 import { contentRepo } from '../repositories'
-import { appError, createLiveListing, createUser, resetDatabase } from './helpers'
+import { createLiveListing, createUser, resetDatabase } from './helpers'
 
 /*
- * Demo content is right for a preview and ruinous on opening day: a visitor who can see fifteen
- * invented farmstays can try to book one. Two rules are protected here. The clearance takes only
- * what the seed put there, never a real host's listing. And the website cannot be opened — by the
- * button, by the date, or by editing the setting — while any of it is still on the site.
+ * Demo content is right for a preview and ruinous in front of a real visitor: somebody who can see
+ * fifteen invented farmstays can try to book one. The site keeps it and hides it — see
+ * `demoVisibility.test.ts` for that half — so what is protected here is the clearance for when you
+ * do want it gone: it takes only what the seed put there, never a real host's listing. And nothing
+ * about the demo data holds the website shut any more.
  */
 
 const launch = (over: Partial<LaunchSettings> = {}): LaunchSettings => ({ ...structuredClone(defaultLaunchSettings), ...over })
@@ -108,85 +109,40 @@ describe('clearing it before the doors open', () => {
   })
 })
 
-describe('the website will not open onto demo data', () => {
+describe('the website opens whether or not the demo data is still here', () => {
   beforeEach(resetDatabase)
 
-  test('switching the countdown off is refused while demo stays are up', async () => {
+  /*
+   * This used to be refused. The seed's stays are now kept on purpose and hidden from ordinary
+   * visitors instead of cleared, so a refusal would hold the shutter down for good.
+   */
+  test('the countdown can be switched off with demo stays still up', async () => {
     const admin = await createUser('admin')
     const hostId = await demoAccount('meera', 901)
     await demoListing(hostId, 9001)
-
-    const err = await appError(() => contentService.saveSetting(admin.me, 'launch', { ...launch({ enabled: false }) }))
-    assert.equal(err.status, 400)
-    assert.match(err.message, /demo data/i)
-  })
-
-  test('an opening moment already gone by is refused the same way', async () => {
-    const admin = await createUser('admin')
-    const hostId = await demoAccount('meera', 901)
-    await demoListing(hostId, 9001)
-
-    const err = await appError(() => contentService.saveSetting(admin.me, 'launch', { ...past }))
-    assert.match(err.message, /demo data/i)
-  })
-
-  test('a date still ahead is allowed, because it opens nothing today', async () => {
-    const admin = await createUser('admin')
-    const hostId = await demoAccount('meera', 901)
-    await demoListing(hostId, 9001)
-
-    await contentService.saveSetting(admin.me, 'launch', { ...launch({ enabled: true, date: '2099-01-15' }) })
-    assert.equal((await contentRepo.settings()).launch.date, '2099-01-15')
-  })
-
-  test('once the demo data is gone the website can be opened', async () => {
-    const admin = await createUser('admin')
-    const hostId = await demoAccount('meera', 901)
-    await demoListing(hostId, 9001)
-    await clearDemoData()
 
     await contentService.saveSetting(admin.me, 'launch', { ...launch({ enabled: false }) })
     assert.equal((await contentRepo.settings()).launch.enabled, false)
-  })
-})
-
-describe('the shutter the server holds down itself', () => {
-  beforeEach(resetDatabase)
-
-  // Written straight to the store on purpose: the service refuses the very states these set up,
-  // which is the point of the test below it.
-  const setLaunch = (value: LaunchSettings) => contentRepo.saveSetting('launch', value, 1)
-  const siteLaunch = async () => (await (await app.request('/api/site')).json()) as { demoHold: boolean }
-
-  test('is not held on a site with no demo data', async () => {
-    await setLaunch(past)
-    assert.equal((await siteLaunch()).demoHold, false)
+    // And nothing was taken off the site to buy that.
+    assert.equal(await demoDataPresent(), true)
   })
 
-  test('is held when the opening moment has passed with demo stays still up', async () => {
+  test('an opening moment already gone by is allowed too', async () => {
+    const admin = await createUser('admin')
     const hostId = await demoAccount('meera', 901)
     await demoListing(hostId, 9001)
-    await setLaunch(past)
 
-    assert.equal((await siteLaunch()).demoHold, true)
+    await contentService.saveSetting(admin.me, 'launch', { ...past })
+    assert.equal((await contentRepo.settings()).launch.date, past.date)
   })
 
-  test('is not held before the opening moment — the countdown is doing that', async () => {
+  test('an open site says nothing about demo data to a visitor', async () => {
     const hostId = await demoAccount('meera', 901)
     await demoListing(hostId, 9001)
-    await setLaunch(launch({ enabled: true, date: '2099-01-15' }))
+    await contentRepo.saveSetting('launch', past, 1)
 
-    assert.equal((await siteLaunch()).demoHold, false)
-  })
-
-  test('lifts as soon as the demo data is cleared', async () => {
-    const hostId = await demoAccount('meera', 901)
-    await demoListing(hostId, 9001)
-    await setLaunch(past)
-    assert.equal((await siteLaunch()).demoHold, true)
-
-    await clearDemoData()
-    assert.equal((await siteLaunch()).demoHold, false)
+    const site = (await (await app.request('/api/site')).json()) as Record<string, unknown>
+    assert.ok(!('demoHold' in site), 'the old server-side veto should be gone')
   })
 })
 

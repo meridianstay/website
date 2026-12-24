@@ -5,14 +5,13 @@ import { homepageService } from '../services/homepage'
 import type { AppEnv } from '../http/auth'
 import { notFound } from '../http/errors'
 import { str } from '../http/validate'
-import { body } from '../http/auth'
+import { body, seesDemo } from '../http/auth'
 import { AppError } from '../http/errors'
 import { campaignService } from '../services/campaigns'
 import { clientSiteService } from '../services/clientSites'
 import { calendarSyncService } from '../services/calendarSync'
 import { pushService } from '../services/push'
-import { beforeLaunch, publicSettings, translateDeep } from '@meridian/shared'
-import { demoDataPresent } from '../store/demoData'
+import { publicSettings, translateDeep } from '@meridian/shared'
 
 // Public website content edited in the control center. Everything here is served in the language
 // the visitor asked for (`?lang=mr`), with anything not yet translated left in its original wording.
@@ -24,19 +23,16 @@ siteRoutes.get('/site', async (c) => {
   const [settings, payments, words] = await Promise.all([contentRepo.settings(), paymentConfigRepo.get(), contentRepo.translations(wanted(c))])
   const translated = translateDeep(publicSettings(settings), words)
   /*
-   * A site that is about to open itself by date, while the seed's listings are still sitting on it,
-   * stays shut instead. A visitor shown fifteen invented farmstays can try to book one, and would be
-   * right to never come back; opening a day late, with the control centre saying plainly why, is the
-   * lesser fault. The query only runs in that one window — an open site has no countdown to lift and
-   * a held one is already shut — so it costs nothing in ordinary traffic.
+   * There used to be a veto here: a site about to open itself by date, with the seed's listings
+   * still on it, was held shut rather than put invented stays in front of a real visitor. The site
+   * now keeps those listings on purpose and hides them instead (see `store/demoVisibility`), so the
+   * veto would hold the shutter down for good. The stays are unreachable to a visitor either way.
    */
-  const openingByDate = settings.launch.enabled && !beforeLaunch(settings.launch)
-  const demoHold = openingByDate ? await demoDataPresent() : false
-  return c.json({ ...translated, demoHold, paymentsOnline: !!(payments?.enabled && payments.keyId && payments.keySecretEnc) })
+  return c.json({ ...translated, paymentsOnline: !!(payments?.enabled && payments.keyId && payments.keySecretEnc) })
 })
 
 siteRoutes.get('/home', async (c) => {
-  const [home, words] = await Promise.all([homepageService.forWebsite(), contentRepo.translations(wanted(c))])
+  const [home, words] = await Promise.all([homepageService.forWebsite(await seesDemo(c)), contentRepo.translations(wanted(c))])
   return c.json(translateDeep(home, words))
 })
 

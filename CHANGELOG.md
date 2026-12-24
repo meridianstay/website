@@ -2,6 +2,25 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.61.0 — 2026-12-24
+
+### The demo stays stay, and visitors never meet them
+The sample content was built to be cleared before opening day. It is now kept instead, and hidden — which is what makes a demo sign-in worth anything once the site is live.
+
+- **An ordinary visitor meets none of it.** The seed's stays are left out of search, the city and state lists, the homepage sections, "similar stays", promoted adverts, the About page's figures, the link cards that chat apps draw, and the sitemap a crawler reads. Typing a demo stay's own address gets the same answer search gave: nothing there.
+- **A demo sign-in sees the lot**, and so does your own team from the control centre — which is where you go to see what is actually on the site.
+- **The preview link still shows a full site.** Until opening day everyone through the shutter arrived with the preview key or is an admin, so the demo stays are shown to all of them — a preview of an empty marketplace shows a client nothing. That falls away by itself on the day, with no switch to remember, and hands out nothing extra afterwards: `?preview=1` unlocks no content it did not already have. The sitemap is the one exception throughout — a crawler has no preview to be shown.
+- **Opening day no longer waits on anything.** The website used to refuse to open — by the date or by the button — while any sample content was still here, and the control centre refused to save the setting that would open it. With the stays hidden rather than cleared, both of those would have held the shutter down for good. Both are gone.
+- **The clear button is still there**, for when you want the demo gone for good rather than out of sight. It takes the demo sign-ins with it.
+
+### Technical
+- New `store/demoVisibility`: the demo accounts' ids, cached for a minute, plus `dropDemo` and `isDemoOwned`. Ownership is the test for "is this the seed's?", not a flag on the record — a flag would have to be written onto listings already live on the site, and ownership is already true of every record the seed made and of nothing else.
+- `seesDemo(c)` in `http/auth` decides per request: a `demo-` sign-in, an admin, or any request made while the countdown still holds the site back. Every public read defaults to hiding, so a surface nobody remembered to think about errs towards showing too little.
+- `propertiesRepo.search`/`destinations`/`locations`/`similar` now share one `approved(showDemo)` read, so the filter lives in one place rather than four. `statsRepo.forAbout` caches the public and full figures apart.
+- The website's homepage refetches its rows when somebody signs in or out, so a demo sign-in fills them in without a reload.
+- `demoHold` is gone from `GET /api/site`, from `PublicSite`, and from the website's shutter; the launch-save refusal is gone from `contentService`. The seeding and clearing paths both drop the account cache.
+- 25 tests cover both directions and the preview window, the visitor's being the one that matters.
+
 ## 0.60.0 — 2026-12-24
 
 ### Four things the server could already do, that no screen could

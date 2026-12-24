@@ -492,7 +492,7 @@ function DemoData({ found, onCleared }: { found: DemoInventory; onCleared: (foun
     return (
       <p className="text-xs font-semibold text-brand-700">
         <i className="fa-solid fa-circle-check mr-1.5" aria-hidden="true"></i>
-        No demo data on this site — it is ready to open.
+        No demo data on this site.
       </p>
     )
   }
@@ -516,23 +516,23 @@ function DemoData({ found, onCleared }: { found: DemoInventory; onCleared: (foun
     return (
       <p role="status" className="text-sm font-semibold text-brand-700">
         <i className="fa-solid fa-check mr-1.5" aria-hidden="true"></i>
-        Demo data removed{went ? ` — ${demoSummary(went)} gone` : ''}. The website can be opened now.
+        Demo data removed{went ? ` — ${demoSummary(went)} gone` : ''}. The demo sign-ins no longer work.
       </p>
     )
   }
 
   return (
-    <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-3">
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
       <div>
         <p className="text-sm font-bold text-slate-900">
-          <i className="fa-solid fa-triangle-exclamation text-amber-600 mr-2" aria-hidden="true"></i>
-          Demo data is still on this site
+          <i className="fa-solid fa-circle-info text-slate-500 mr-2" aria-hidden="true"></i>
+          Demo data is on this site, and hidden from visitors
         </p>
         <p className="text-xs text-slate-600 mt-1.5">
-          {demoSummary(found)} from the sample content. Right for showing the site round; wrong the moment a real visitor is let in, because invented stays can be booked. The website will not open — by the date or by the button — until this is gone.
+          {demoSummary(found)} from the sample content. A visitor never meets any of it: the seed’s stays are kept out of search, the destination lists, the homepage, every stay page and the sitemap. Signed in with a demo account — or looking from here — you see the lot, which is what makes a demo sign-in worth having.
         </p>
         <p className="text-xs text-slate-500 mt-1.5">
-          Only records belonging to a demo account are removed. Real listings and accounts, the website’s own content, pages, settings and enquiries are all kept. It cannot be undone.
+          So there is nothing you need to do before opening day. Remove it only when you want the demo gone for good; it takes the demo sign-ins with it, and cannot be undone. Only records belonging to a demo account go — real listings and accounts, the website’s own content, pages, settings and enquiries are all kept.
         </p>
       </div>
       {confirming ? (

@@ -3,6 +3,7 @@ import { TYPE_SLUGS, formatPrice, type PropertyType } from '@meridian/shared'
 import { clientSitesRepo, contentRepo, propertiesRepo } from '../repositories'
 import { clientSiteService } from '../services/clientSites'
 import type { AppEnv } from '../http/auth'
+import { isDemoOwned } from '../store/demoVisibility'
 
 // What a link to this site looks like when it is pasted into WhatsApp, Instagram or Facebook.
 //
@@ -79,6 +80,8 @@ async function cardFor(path: string, base: string): Promise<Card | null> {
   if (stay) {
     const p = await propertiesRepo.findBySlug(decodeURIComponent(stay[1]))
     if (!p || p.status !== 'Approved') return null
+    // Crawlers are nobody's demo sign-in: a seeded stay gets the site's own card, not its own.
+    if (await isDemoOwned(p.hostId)) return null
     const price = formatPrice(Math.round((p.pricePerNightMinor / 100) * (1 - (p.discountPct ?? 0) / 100)))
     const where = `${p.city}, ${p.region}`
     const rated = p.reviewCount > 0 ? ` · ${p.ratingAvg.toFixed(1)}★ from ${p.reviewCount} ${p.reviewCount === 1 ? 'review' : 'reviews'}` : ''

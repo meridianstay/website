@@ -2,6 +2,7 @@ import { type DemoInventory, hasDemoData } from '@meridian/shared'
 import { C, col, firestore } from './db'
 import { auth } from './firebase'
 import { DEMO_COUPONS } from './seed'
+import { forgetDemoAccounts } from './demoVisibility'
 
 /**
  * What the seed put on a site, and how to take it off again before the doors open for real.
@@ -99,6 +100,8 @@ export async function clearDemoData(): Promise<DemoInventory> {
   // The sign-ins themselves, so the demo phone numbers stop working. A missing one is not a failure.
   await Promise.all(found.accounts.uids.map((uid) => auth.deleteUser(uid).catch(() => {})))
 
+  // The accounts are what the website's demo filter reads; it must not keep hiding by a stale list.
+  forgetDemoAccounts()
   return went
 }
 

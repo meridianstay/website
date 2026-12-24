@@ -1,8 +1,7 @@
-import { beforeLaunch, GST_STATES, isGstin, realDate, isGa4Id, isGtmId, isMetaPixelId, stateName, isIconName, AD_PLACEMENTS, AD_REACH, PAYOUT_SCHEDULES, PLAN_LIMITS, ABOUT_LIMITS, aboutSchema, defaultClientPlans, withAboutDefaults, type AboutItem, type AboutPage, type ContentPage, type Me, type LaunchSettings, type PageSection, type SiteSettings } from '@meridian/shared'
+import { GST_STATES, isGstin, realDate, isGa4Id, isGtmId, isMetaPixelId, stateName, isIconName, AD_PLACEMENTS, AD_REACH, PAYOUT_SCHEDULES, PLAN_LIMITS, ABOUT_LIMITS, aboutSchema, defaultClientPlans, withAboutDefaults, type AboutItem, type AboutPage, type ContentPage, type Me, type PageSection, type SiteSettings } from '@meridian/shared'
 import { auditLogRepo, contentRepo } from '../repositories'
 import { AppError, notFound } from '../http/errors'
 import { checkLength, collect, isImageUrl, str } from '../http/validate'
-import { demoDataPresent } from '../store/demoData'
 
 // Admin-editable settings (homepage, announcement, sign-in methods, uploads, commission) and information pages.
 
@@ -48,19 +47,6 @@ export const contentService = {
         fields.time = 'That is not a real time of day.'
       }
       if (!value.title) fields.title = 'Write something for the page to say.'
-    }
-    if (key === 'launch' && !fields.date && !fields.time) {
-      /*
-       * The one save that can put invented stays in front of a real visitor: switching the
-       * countdown off, or setting an opening moment that has already gone by. Either opens the
-       * doors on the spot. If the seed's listings are still here, refuse — the control centre has a
-       * button to clear them an inch away, and a refusal that names the fix costs a few seconds,
-       * while a marketplace of fictional farmstays costs the visitor's trust for good.
-       */
-      const opensNow = !value.enabled || !beforeLaunch(value as unknown as LaunchSettings)
-      if (opensNow && (await demoDataPresent())) {
-        fields.enabled = 'Remove the demo data first — opening now would show visitors invented stays as real ones.'
-      }
     }
     if (key === 'signIn' && !value.google && !value.phone) fields.google = 'Keep at least one sign-in method on, or guests and hosts can’t log in.'
     // The picked file's limit. The browser crops and shrinks it first, so what we receive is far smaller

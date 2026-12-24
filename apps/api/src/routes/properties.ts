@@ -8,7 +8,8 @@ import { reviewService } from '../services/reviews'
 import { PROPERTY_TYPES } from '../services/listings'
 import { clientSiteService } from '../services/clientSites'
 import { calendarSyncService } from '../services/calendarSync'
-import { body, currentUser, requireUser, type AppEnv } from '../http/auth'
+import { body, currentUser, requireUser, seesDemo, type AppEnv } from '../http/auth'
+import { isDemoOwned } from '../store/demoVisibility'
 import { AppError, notFound } from '../http/errors'
 import { str } from '../http/validate'
 
@@ -19,7 +20,7 @@ const intOrUndefined = (v: string | undefined) => {
   return v && Number.isFinite(n) ? Math.floor(n) : undefined
 }
 
-propertyRoutes.get('/locations', async (c) => c.json({ locations: await propertiesRepo.locations() }))
+propertyRoutes.get('/locations', async (c) => c.json({ locations: await propertiesRepo.locations(await seesDemo(c)) }))
 
 propertyRoutes.get('/properties', async (c) => {
   const q = c.req.query()
@@ -38,6 +39,7 @@ propertyRoutes.get('/properties', async (c) => {
     lat: Number.isFinite(Number(q.lat)) && q.lat ? Number(q.lat) : undefined,
     lng: Number.isFinite(Number(q.lng)) && q.lng ? Number(q.lng) : undefined,
     limit: Math.min(intOrUndefined(q.limit) ?? 50, 100),
+    demo: await seesDemo(c),
   })
   return c.json({ properties: await clientSiteService.withBrands(properties) })
 })
@@ -52,6 +54,7 @@ propertyRoutes.get('/promoted', async (c) => {
     where: c.req.query('where'), type: c.req.query('type'),
     lat: Number.isFinite(lat) ? lat : undefined,
     lng: Number.isFinite(lng) ? lng : undefined,
+    demo: await seesDemo(c),
   })
   return c.json({ properties })
 })
@@ -62,7 +65,7 @@ propertyRoutes.post('/promoted/:id/click', async (c) => {
   return c.body(null, 204)
 })
 
-propertyRoutes.get('/destinations', async (c) => c.json({ destinations: await propertiesRepo.destinations() }))
+propertyRoutes.get('/destinations', async (c) => c.json({ destinations: await propertiesRepo.destinations(await seesDemo(c)) }))
 
 propertyRoutes.get('/properties/:slug', async (c) => {
   const user = c.get('user')
@@ -70,6 +73,9 @@ propertyRoutes.get('/properties/:slug', async (c) => {
   // Hosts and admins can preview listings that aren't live yet.
   const canPreview = user && (user.role === 'admin' || user.id === p?.hostId)
   if (!p || (p.status !== 'Approved' && !canPreview)) throw notFound('stay')
+  // One of the seed's stays, to somebody who is not here to see the demo: as far as they are
+  // concerned this address holds nothing, which is the same answer search gave them.
+  if (p.hostId !== user?.id && (await isDemoOwned(p.hostId)) && !(await seesDemo(c))) throw notFound('stay')
 
   // If this stay is also listed elsewhere, read those calendars before showing dates, so a guest is
   // never offered a night Airbnb sold this morning.
@@ -82,7 +88,7 @@ propertyRoutes.get('/properties/:slug', async (c) => {
     propertiesRepo.unavailableRanges(p.id, todayISO(), p.checkInTime),
     user ? bookingService.reviewableCode(p.id, user.id) : null,
     reviewsRepo.breakdown(p.id),
-    propertiesRepo.similar(p),
+    propertiesRepo.similar(p, await seesDemo(c)),
     promotionsRepo.livePropertyIds(todayISO()),
     user ? bookingService.hasPaidBooking(p.id, user.id) : false,
   ])
@@ -118,6 +124,7 @@ propertyRoutes.get('/properties/:slug/day', async (c) => {
   if (!isISODate(date)) throw new AppError(400, 'Choose a date.')
   const p = await propertiesRepo.findBySlug(c.req.param('slug'))
   if (!p || p.status !== 'Approved' || !p.dayUse.enabled) throw notFound('stay')
+  if ((await isDemoOwned(p.hostId)) && !(await seesDemo(c))) throw notFound('stay')
   return c.json({ date, opensAt: p.dayUse.opensAt, closesAt: p.dayUse.closesAt, busy: await propertiesRepo.dayBusy(p, date) })
 })
 

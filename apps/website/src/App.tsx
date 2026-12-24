@@ -34,7 +34,7 @@ export default function App() {
   useHideSplash()
   useVisitCounter()
   const { site, loading } = useClientSite()
-  const { launch, demoHold } = useSiteSettings()
+  const { launch } = useSiteSettings()
   const { user, loading: checkingUser } = useAuth()
   const preview = usePreview()
   const { pathname } = useLocation()
@@ -52,15 +52,13 @@ export default function App() {
    * A client's own website is deliberately not held back: those are live businesses on their own
    * addresses, and our opening day is not theirs.
    *
-   * `demoHold` is the server's veto: the opening moment has come round but the seed's listings are
-   * still on the site, so the shutter stays down rather than put invented stays in front of a real
-   * visitor. It is not editable here and cannot be waved away with ?preview=1 by accident, because
-   * the preview is exactly where you want to see the demo content.
+   * The date is the only thing holding the shutter down. The seed's listings used to hold it too,
+   * but they are now kept on purpose and hidden from ordinary visitors instead, so they are no
+   * reason to stay shut.
    */
   if (checkingUser) return <BrandLoader />
-  const held = beforeLaunch(launch) || demoHold
-  if (held && user?.role !== 'admin' && !preview && pathname !== '/login') {
-    return page(<ComingSoon launch={launch} demoHold={demoHold} />)
+  if (beforeLaunch(launch) && user?.role !== 'admin' && !preview && pathname !== '/login') {
+    return page(<ComingSoon launch={launch} />)
   }
   return (
     <Routes>

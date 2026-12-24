@@ -209,10 +209,10 @@ adminRoutes.put('/admin/homepage', async (c) => c.json({ layout: await homepageS
 /** Which stays a "Stays" section would show, for the editor's preview. */
 adminRoutes.post('/admin/homepage/preview', async (c) => {
   const b = (await body(c)) as Partial<HomeBlock>
-  const properties = await staysFor({ ...newBlock('stays', 'preview'), ...b, maxPrice: b.maxPrice == null ? null : Number(b.maxPrice), limit: Number(b.limit) || 6 })
+  const properties = await staysFor({ ...newBlock('stays', 'preview'), ...b, maxPrice: b.maxPrice == null ? null : Number(b.maxPrice), limit: Number(b.limit) || 6 }, true)
   return c.json({ properties })
 })
-adminRoutes.get('/admin/about', async (c) => c.json({ page: await contentRepo.about(), stats: await statsRepo.forAbout() }))
+adminRoutes.get('/admin/about', async (c) => c.json({ page: await contentRepo.about(), stats: await statsRepo.forAbout(true) }))
 adminRoutes.put('/admin/about', async (c) => c.json({ page: await contentService.saveAbout(admin(c), await body(c)) }))
 adminRoutes.get('/admin/pages', async (c) => c.json({ pages: await contentRepo.allPages() }))
 adminRoutes.put('/admin/pages/:slug', async (c) => (await contentService.savePage(admin(c), c.req.param('slug'), await body(c)), done()))
