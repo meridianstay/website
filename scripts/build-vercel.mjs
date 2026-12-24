@@ -1,5 +1,5 @@
 // Builds the whole platform for Vercel using the Build Output API (https://vercel.com/docs/build-output-api):
-//   /           website        /admin    admin control center
+//   /           website        /admin    admin control center (unless ADMIN_URL moved it)
 //   /host       host portal    /account  guest account
 //   /api/*      serverless function (Hono API + Firebase Admin SDK)
 import { execSync } from 'node:child_process'
@@ -12,15 +12,31 @@ const run = (cmd, env = {}) => execSync(cmd, { stdio: 'inherit', env: { ...proce
 // Demo logins are only shown on the login page when the deployment has demo data.
 const demo = process.env.SEED_DEMO_DATA === 'true' ? 'true' : 'false'
 
-console.log('▶ Building web apps')
-run('npx turbo run build --filter=@meridian/website --filter=@meridian/admin --filter=@meridian/host --filter=@meridian/account', {
+/**
+ * Where the control centre is served from.
+ *
+ * Unset — the default, and how the platform has always shipped — builds it here with everything
+ * else and serves it at /admin. Set to the origin of its own deployment, as
+ * `ADMIN_URL=https://admin.bookyourgetaway.in`, it is left out of this build entirely and /admin
+ * sends anyone still holding the old address to the new one.
+ *
+ * A setting rather than a code change, on purpose. The cutover is then one value in Vercel, applied
+ * the moment the new deployment actually answers, and the way back if it does not is the same value
+ * removed. Cutting the app out of this build any earlier would take the only door into the control
+ * centre off its hinges and leave no way to put it back without a deploy.
+ */
+const adminUrl = (process.env.ADMIN_URL ?? '').replace(/\/+$/, '')
+const panels = adminUrl ? ['host', 'account'] : ['admin', 'host', 'account']
+
+console.log(adminUrl ? `▶ Building web apps (control centre lives at ${adminUrl})` : '▶ Building web apps')
+run(`npx turbo run build --filter=@meridian/website ${panels.map((a) => `--filter=@meridian/${a}`).join(' ')}`, {
   VITE_SHOW_DEMO_ACCOUNTS: demo,
 })
 
 rmSync(out, { recursive: true, force: true })
 mkdirSync(`${out}/static`, { recursive: true })
 cpSync('apps/website/dist', `${out}/static`, { recursive: true })
-for (const app of ['admin', 'host', 'account']) cpSync(`apps/${app}/dist`, `${out}/static/${app}`, { recursive: true })
+for (const app of panels) cpSync(`apps/${app}/dist`, `${out}/static/${app}`, { recursive: true })
 
 console.log('▶ Bundling API function')
 const fn = `${out}/functions/api.func`
@@ -127,11 +143,15 @@ writeFileSync(`${out}/config.json`, JSON.stringify({
       dest: '/api/preview/$1',
     },
     { src: '^/(?:admin/|host/|account/)?assets/.+$', headers: immutable, continue: true },
-    { src: '^/(admin|host|account)$', status: 308, headers: { Location: '/$1/' } },
+    /*
+     * The old address, for as long as anyone has it bookmarked. /admin and /admin/payouts both land
+     * on the matching page of the new deployment rather than on a website 404, which is what the
+     * catch-all at the bottom would otherwise give them once the app is no longer in this build.
+     */
+    ...(adminUrl ? [{ src: '^/admin(?:/(.*))?$', status: 308, headers: { Location: `${adminUrl}/$1` } }] : []),
+    { src: `^/(${panels.join('|')})$`, status: 308, headers: { Location: '/$1/' } },
     { handle: 'filesystem' },
-    { src: '^/admin/.*$', dest: '/admin/index.html' },
-    { src: '^/host/.*$', dest: '/host/index.html' },
-    { src: '^/account/.*$', dest: '/account/index.html' },
+    ...panels.map((app) => ({ src: `^/${app}/.*$`, dest: `/${app}/index.html` })),
     { src: '^/.*$', dest: '/index.html' },
   ],
 }, null, 2))

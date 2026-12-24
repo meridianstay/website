@@ -1,3 +1,6 @@
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
 /** One colour of the palette: a CSS variable holding an "r g b" triple, so `/20` opacities still work. */
 const c = (name, fallback) => `rgb(var(--${name}, ${fallback}) / <alpha-value>)`
 
@@ -66,5 +69,14 @@ export default {
   plugins: [],
 }
 
-/** Globs for shared packages whose class names Tailwind must see. */
-export const sharedContent = ['../../packages/ui/src/**/*.{ts,tsx}']
+/**
+ * Globs for shared packages whose class names Tailwind must see.
+ *
+ * Resolved from this package's own folder rather than from the app that asks, because the answer is
+ * a fact about where the shared components are, not about how far down the tree the app happens to
+ * sit. An app in its own repository, reaching these packages through a submodule, gets the same
+ * globs as one in `apps/` here without having to know the difference.
+ */
+const here = dirname(fileURLToPath(import.meta.url))
+
+export const sharedContent = [resolve(here, '../ui/src/**/*.{ts,tsx}')]

@@ -2,6 +2,37 @@
 
 Every change to Meridian Stay is recorded here, newest first. Each entry says what changed for the people using the platform, then the notable technical changes.
 
+## 0.62.0 — 2026-12-24
+
+### The control centre can leave the public site
+Everything needed for the admin panel to be served from its own address, out of its own repository,
+rather than from a folder of the website everyone can see.
+
+- **Nothing moves until you say so.** `/admin` is built and served exactly as before while `ADMIN_URL`
+  is unset. Set it to the new deployment's address and the app is left out of this build, with
+  `/admin` and every page under it sending anyone who still has the old bookmark to the matching page
+  of the new one. The cutover is that one setting, applied when the new address actually answers, and
+  the way back is the same setting removed — not a deploy, and not a revert.
+- **The old address keeps working for the people who have it.** `/admin/payouts` lands on the payouts
+  screen of the new deployment, not on a website page that has never heard of it.
+
+### Technical
+- `scripts/build-vercel.mjs` reads `ADMIN_URL`; the apps it builds, the folders it copies and the
+  routes it writes all follow from it. Unset, the output is byte for byte what it was.
+- New `http/cors`: an allowlist of exact origins from `CORS_ORIGINS`, credentials on, no wildcard,
+  and nothing at all when the list is empty — which is every deployment today. Its comment records
+  the two failures that look like a CORS problem and are not: the session cookie is `SameSite=Lax`,
+  so it reaches a *subdomain* of the site that set it and no further, and a panel on a genuinely
+  different domain would need `SameSite=None`, which is why it belongs on a subdomain.
+- `request()` takes its base from `VITE_API_URL`, empty by default so every call stays the relative
+  `/api/...` it has always been. An app on its own origin is better off proxying `/api` to the API
+  than calling it across origins: the browser treats it as first party, so there is no preflight
+  before a write, and the session cookie stays bound to that one host instead of being widened to
+  every subdomain — client microsites included.
+- `sharedContent` in the Tailwind preset resolves from the preset's own folder instead of counting
+  two directories up, so an app that reaches these packages through a submodule gets the same class
+  names as one sitting in `apps/`.
+
 ## 0.61.0 — 2026-12-24
 
 ### The demo stays stay, and visitors never meet them

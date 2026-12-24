@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { loadUser, type AppEnv } from './http/auth'
 import { rememberOrigin } from './http/origin'
+import { corsPolicy } from './http/cors'
 import { AppError } from './http/errors'
 import { firestore } from './store/firebase'
 import { authRoutes } from './routes/auth'
@@ -23,6 +24,9 @@ import { seoRoutes } from './routes/seo'
  */
 export const app = new Hono<AppEnv>().basePath('/api')
 
+// Before anything else: a browser on another origin has to be answered, or told it is not welcome,
+// before the request is worth loading a user for.
+app.use('*', corsPolicy)
 app.use('*', rememberOrigin)
 app.use('*', loadUser)
 // Checks that Firestore answers, and says why not (Firebase's message; never includes keys).
